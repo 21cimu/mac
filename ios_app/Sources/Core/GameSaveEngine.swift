@@ -785,11 +785,37 @@ public enum GameSaveEngine {
             let raw3 = try outer.read("3.zip")
             let r3 = try ZipReader(data: raw3)
             if !r3.entries.isEmpty {
-                for e in r3.entries {
-                    droppedManifestPaths.insert("tmp/\(e.name)")
+                // 游戏存档工具_2.0 校验每个内层 zip 必须满足 1 <= number_entry <= 100000，
+                // 0 个文件会触发「存档文件数量异常」，因此保留最小 1 个极小文件（或占位空文件）。
+                var keepNames = Set<String>()
+                let smallClean = r3.entries.filter {
+                    !$0.name.hasPrefix("Cache/") && !$0.name.hasSuffix(".mp4") && !$0.name.hasSuffix(".tmp") && $0.uncompressedSize < 4096
                 }
-                newInner["3.zip"] = ZipWriter().finalize()
-                log.append("✓ 已清空 3.zip 中 tmp 临时与广告视频文件：\(r3.entries.count) 个")
+                if let first = smallClean.first {
+                    keepNames.insert(first.name)
+                } else if let smallest = r3.entries.min(by: { $0.uncompressedSize < $1.uncompressedSize }),
+                          smallest.uncompressedSize < 4096 {
+                    keepNames.insert(smallest.name)
+                }
+
+                let w3 = ZipWriter()
+                var dropped3 = 0
+                for e in r3.entries {
+                    if keepNames.contains(e.name) {
+                        try w3.add(name: e.name, data: try r3.read(e), compress: e.compressionMethod != 0, template: e)
+                    } else {
+                        droppedManifestPaths.insert("tmp/\(e.name)")
+                        dropped3 += 1
+                    }
+                }
+                if keepNames.isEmpty {
+                    try w3.add(name: ".keep", data: Data(), compress: false, template: nil)
+                    changedSizes["tmp/.keep"] = 0
+                }
+                if dropped3 > 0 {
+                    newInner["3.zip"] = w3.finalize()
+                    log.append("✓ 已清理 3.zip 中 tmp 临时与广告视频文件：\(dropped3) 个")
+                }
             }
         }
 

@@ -172,7 +172,9 @@ struct CoreSelfTest {
 
         // Verify exported .gamesave
         let reloaded = try GameSaveEngine.load(archiveData: out.data, fileName: out.suggestedFileName)
-        expect(reloaded.cacheFileCount == 0 && reloaded.cacheBytes == 0, "ad caches slimmed to 0")
+        expect(reloaded.cacheBytes == 0, "ad caches slimmed to 0 bytes")
+        let z3Verify = try ZipReader(data: try ZipReader(data: out.data).read("3.zip"))
+        expect(z3Verify.entries.count >= 1, "3.zip keeps >= 1 entry for importer validation")
         expect(reloaded.battlePass.latestHasBuy == true, "battlePass unlocked")
         expect(reloaded.materials["material_fish"] == 999, "material_fish updated")
         expect(reloaded.blueprints["blueprint_weapon_321"] == true, "blueprint unlocked")
