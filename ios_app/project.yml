@@ -15,6 +15,35 @@ targets:
       - path: Resources/Assets.xcassets
     info:
       path: Info.plist
+      properties:
+        CFBundleDevelopmentRegion: zh_CN
+        CFBundleDisplayName: 元气改档
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        LSRequiresIPhoneOS: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: 元气骑士存档包
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.cimu.gamesave
+              - public.data
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.cimu.gamesave
+            UTTypeDescription: GameSave Archive
+            UTTypeConformsTo:
+              - public.data
+              - public.zip-archive
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - gamesave
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cimu.soulknighteditor
