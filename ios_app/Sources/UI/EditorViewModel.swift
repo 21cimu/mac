@@ -120,7 +120,10 @@ public final class EditorViewModel: ObservableObject {
         session = s
         let initP = GameSaveEngine.initialPresets(for: s)
         initialPresets = initP
-        presets = initP
+        var curP = initP
+        // 若存档包内含明显广告缓存（≥ 1 MB），默认勾选「导出时清理广告缓存瘦身」
+        curP.slimAdCaches = (s.cacheBytes >= 1_048_576)
+        presets = curP
         heroes = s.heroes
         pets = s.pets
         materials = s.materials
@@ -272,6 +275,18 @@ public final class EditorViewModel: ObservableObject {
         guard let s = session else { return [] }
         let cat = ChineseCatalog.shared
         var items: [ChangeTimelineItem] = []
+
+        // 0. 广告缓存瘦身
+        if presets.slimAdCaches && s.cacheFileCount > 0 {
+            let sizeStr = ByteCountFormatter.string(fromByteCount: s.cacheBytes, countStyle: .file)
+            items.append(ChangeTimelineItem(
+                category: "瘦身",
+                icon: "sparkles.rectangle.stack.fill",
+                tint: .teal,
+                title: "清理广告视频缓存与 tmp 临时文件",
+                detail: "移除 \(s.cacheFileCount) 个缓存文件，预计释放 \(sizeStr)"
+            ))
+        }
 
         // 1. 战令
         if presets.unlockBattlePass != initialPresets.unlockBattlePass {

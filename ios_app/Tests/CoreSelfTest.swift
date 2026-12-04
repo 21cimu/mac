@@ -103,8 +103,15 @@ struct CoreSelfTest {
 
         let w2 = ZipWriter()
         let plBytes = try PropertyListSerialization.data(fromPropertyList: plistObj, format: .binary, options: 0)
+        let fakeAd1 = Data(repeating: 0xAA, count: 8192)
         try w2.add(name: "Preferences/com.ChillyRoom.DungeonShooter.plist", data: plBytes)
+        try w2.add(name: "Caches/csj_rewardfullCaches/CN/ad.mp4", data: fakeAd1, compress: false)
         let z2Data = w2.finalize()
+
+        let w3 = ZipWriter()
+        let fakeAd2 = Data(repeating: 0xBB, count: 4096)
+        try w3.add(name: "Cache/com.kuaishou.KSCUShortMedia/media/ad.mp4", data: fakeAd2, compress: false)
+        let z3Data = w3.finalize()
 
         let manifestObj: [String: Any] = [
             "files": [
@@ -113,28 +120,34 @@ struct CoreSelfTest {
                 ["path": "Documents/bp_data_\(uid)_.data.new", "size": bpBytes.count],
                 ["path": "Documents/statistic_\(uid)_.data.new", "size": stBytes.count],
                 ["path": "Library/Preferences/com.ChillyRoom.DungeonShooter.plist", "size": plBytes.count],
+                ["path": "Library/Caches/csj_rewardfullCaches/CN/ad.mp4", "size": fakeAd1.count],
+                ["path": "tmp/Cache/com.kuaishou.KSCUShortMedia/media/ad.mp4", "size": fakeAd2.count],
             ],
             "innerArchives": [
                 ["name": "1.zip", "size": z1Data.count, "sha256": ""],
                 ["name": "2.zip", "size": z2Data.count, "sha256": ""],
+                ["name": "3.zip", "size": z3Data.count, "sha256": ""],
             ],
-            "rootStatistics": ["Documents": [:], "Library": [:]],
+            "rootStatistics": ["Documents": [:], "Library": [:], "tmp": [:]],
         ]
         let mBytes = try JSONSerialization.data(withJSONObject: manifestObj)
         let wOuter = ZipWriter()
         try wOuter.add(name: "manifest.json", data: mBytes, compress: true)
         try wOuter.add(name: "1.zip", data: z1Data, compress: false)
         try wOuter.add(name: "2.zip", data: z2Data, compress: false)
+        try wOuter.add(name: "3.zip", data: z3Data, compress: false)
         let gsData = wOuter.finalize()
 
         let session = try GameSaveEngine.load(archiveData: gsData, fileName: "test.gamesave")
         expect(session.uid == uid, "loaded UID")
         expect(session.useRijNew == true, "detected useRijNew")
+        expect(session.cacheFileCount == 2 && session.cacheBytes == Int64(fakeAd1.count + fakeAd2.count), "detected ad caches")
         expect(session.battlePass.latestSeason == 10 && !session.battlePass.latestHasBuy, "loaded battle pass")
         expect(session.materials["material_fish"] == 18, "loaded material_fish")
 
-        var presets = PresetOptions()
+        var presets = GameSaveEngine.initialPresets(for: session)
         presets.unlockBattlePass = true
+        presets.slimAdCaches = true
         var heroes = session.heroes
         heroes[0].skills[1].unlocked = false // 取消 Knight 2技能
         heroes[0].skills[2].unlocked = true  // 解锁 Knight 3技能
@@ -159,6 +172,7 @@ struct CoreSelfTest {
 
         // Verify exported .gamesave
         let reloaded = try GameSaveEngine.load(archiveData: out.data, fileName: out.suggestedFileName)
+        expect(reloaded.cacheFileCount == 0 && reloaded.cacheBytes == 0, "ad caches slimmed to 0")
         expect(reloaded.battlePass.latestHasBuy == true, "battlePass unlocked")
         expect(reloaded.materials["material_fish"] == 999, "material_fish updated")
         expect(reloaded.blueprints["blueprint_weapon_321"] == true, "blueprint unlocked")

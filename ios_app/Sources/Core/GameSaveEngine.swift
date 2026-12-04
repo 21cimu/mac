@@ -66,9 +66,10 @@ public struct PresetOptions {
     public var plantPots: Bool = false
     public var weaponForgePlus8: Bool = false
     public var unlockBattlePass: Bool = false
+    public var slimAdCaches: Bool = false
 
     public var anyPreset: Bool {
-        allCharacters || allSkins || allPets || plantPots || weaponForgePlus8 || unlockBattlePass
+        allCharacters || allSkins || allPets || plantPots || weaponForgePlus8 || unlockBattlePass || slimAdCaches
     }
 }
 
@@ -81,6 +82,8 @@ public struct LoadedSaveSession {
     public let gemsGame: Int?
     public let gemsPlist: Int?
     public let plistRelPath: String
+    public let cacheBytes: Int64
+    public let cacheFileCount: Int
 
     // 原始解密字典（导出时在此基础上打补丁，绝不破坏未改字段）
     public let gameDict: [String: Any]
@@ -214,6 +217,20 @@ public enum GameSaveEngine {
         let gemsGame = SaveCrypto.intValue(gameDict["gems"])
         let gemsPlist = SaveCrypto.intValue(plistDict["\(uid)_gems"]) ?? SaveCrypto.intValue(plistDict["gems"])
 
+        // 统计可安全清理的广告缓存与临时文件体积（2.zip 的 Caches/ 与 3.zip 全部）
+        var cacheBytes: Int64 = 0
+        var cacheFileCount = 0
+        for e in inner2.entries where e.name.hasPrefix("Caches/") {
+            cacheBytes += Int64(e.compressedSize)
+            cacheFileCount += 1
+        }
+        if outer.contains("3.zip"), let inner3 = try? ZipReader(data: try outer.read("3.zip")) {
+            for e in inner3.entries {
+                cacheBytes += Int64(e.compressedSize)
+                cacheFileCount += 1
+            }
+        }
+
         return LoadedSaveSession(
             fileName: fileName,
             rawArchiveData: archiveData,
@@ -223,6 +240,8 @@ public enum GameSaveEngine {
             gemsGame: gemsGame,
             gemsPlist: gemsPlist,
             plistRelPath: plistEntry.name,
+            cacheBytes: cacheBytes,
+            cacheFileCount: cacheFileCount,
             gameDict: gameDict,
             plistDict: plistDict,
             itemDict: itemDict,
@@ -661,7 +680,8 @@ public enum GameSaveEngine {
             replace2[session.plistRelPath] = plistBytes
         }
 
-        guard !replace1.isEmpty || !replace2.isEmpty else {
+        let shouldSlim = presets.slimAdCaches && session.cacheFileCount > 0
+        guard !replace1.isEmpty || !replace2.isEmpty || shouldSlim else {
             throw GameSaveError.missingFile("没有任何改动可写出（请先勾选修改项）")
         }
 
@@ -670,6 +690,7 @@ public enum GameSaveEngine {
             originalArchive: session.rawArchiveData,
             replace1: replace1,
             replace2: replace2,
+            slimAdCaches: shouldSlim,
             log: &log
         )
 
@@ -719,6 +740,7 @@ public enum GameSaveEngine {
         originalArchive: Data,
         replace1: [String: Data],
         replace2: [String: Data],
+        slimAdCaches: Bool,
         log: inout [String]
     ) throws -> Data {
         let outer = try ZipReader(data: originalArchive)
@@ -729,6 +751,7 @@ public enum GameSaveEngine {
 
         var newInner: [String: Data] = [:]
         var changedSizes: [String: Int] = [:]
+        var droppedManifestPaths = Set<String>()
 
         if !replace1.isEmpty {
             newInner["1.zip"] = try rewriteInnerZip(try outer.read("1.zip"), replacements: replace1)
@@ -737,16 +760,51 @@ public enum GameSaveEngine {
                 log.append("  写入 1.zip:\(rel)（\(bytes.count) B）")
             }
         }
-        if !replace2.isEmpty {
-            newInner["2.zip"] = try rewriteInnerZip(try outer.read("2.zip"), replacements: replace2)
-            for (rel, bytes) in replace2 {
-                changedSizes["Library/\(rel)"] = bytes.count
-                log.append("  写入 2.zip:\(rel)（\(bytes.count) B）")
+        if !replace2.isEmpty || slimAdCaches {
+            let raw2 = try outer.read("2.zip")
+            var drop2 = Set<String>()
+            if slimAdCaches {
+                let r2 = try ZipReader(data: raw2)
+                for e in r2.entries where e.name.hasPrefix("Caches/") {
+                    drop2.insert(e.name)
+                    droppedManifestPaths.insert("Library/\(e.name)")
+                }
+            }
+            if !replace2.isEmpty || !drop2.isEmpty {
+                newInner["2.zip"] = try rewriteInnerZip(raw2, replacements: replace2, drop: drop2)
+                for (rel, bytes) in replace2 {
+                    changedSizes["Library/\(rel)"] = bytes.count
+                    log.append("  写入 2.zip:\(rel)（\(bytes.count) B）")
+                }
+                if !drop2.isEmpty {
+                    log.append("✓ 已清理 2.zip 中 Library/Caches 缓存文件：\(drop2.count) 个")
+                }
+            }
+        }
+        if slimAdCaches && outer.contains("3.zip") {
+            let raw3 = try outer.read("3.zip")
+            let r3 = try ZipReader(data: raw3)
+            if !r3.entries.isEmpty {
+                for e in r3.entries {
+                    droppedManifestPaths.insert("tmp/\(e.name)")
+                }
+                newInner["3.zip"] = ZipWriter().finalize()
+                log.append("✓ 已清空 3.zip 中 tmp 临时与广告视频文件：\(r3.entries.count) 个")
             }
         }
 
         // Update manifest.files & rootStatistics
         var filesList = (manifest["files"] as? [[String: Any]]) ?? []
+        if !droppedManifestPaths.isEmpty {
+            filesList.removeAll { entry in
+                guard let path = entry["path"] as? String else { return false }
+                if droppedManifestPaths.contains(path) { return true }
+                if slimAdCaches && (path.hasPrefix("Library/Caches/") || path.hasPrefix("tmp/")) {
+                    return true
+                }
+                return false
+            }
+        }
         var seen = Set<String>()
         for i in filesList.indices {
             if let path = filesList[i]["path"] as? String {
@@ -773,7 +831,8 @@ public enum GameSaveEngine {
             rootStat[top] = (prev.count + 1, prev.bytes + sz)
         }
         if var rs = manifest["rootStatistics"] as? [String: [String: Any]] {
-            for (top, s) in rootStat where rs[top] != nil {
+            for top in rs.keys {
+                let s = rootStat[top] ?? (0, 0)
                 rs[top]?["fileCount"] = s.count
                 rs[top]?["totalBytes"] = s.bytes
             }
@@ -833,11 +892,14 @@ public enum GameSaveEngine {
         return finalData
     }
 
-    private static func rewriteInnerZip(_ blob: Data, replacements: [String: Data]) throws -> Data {
+    private static func rewriteInnerZip(_ blob: Data, replacements: [String: Data], drop: Set<String> = []) throws -> Data {
         let reader = try ZipReader(data: blob)
         let writer = ZipWriter()
         var written = Set<String>()
         for entry in reader.entries {
+            if drop.contains(entry.name) {
+                continue
+            }
             if let repl = replacements[entry.name] {
                 try writer.add(name: entry.name, data: repl, compress: entry.compressionMethod != 0, template: entry)
                 written.insert(entry.name)
@@ -845,7 +907,7 @@ public enum GameSaveEngine {
                 try writer.add(name: entry.name, data: try reader.read(entry), compress: entry.compressionMethod != 0, template: entry)
             }
         }
-        for (rel, data) in replacements.sorted(by: { $0.key < $1.key }) where !written.contains(rel) {
+        for (rel, data) in replacements.sorted(by: { $0.key < $1.key }) where !written.contains(rel) && !drop.contains(rel) {
             try writer.add(name: rel, data: data, compress: true, template: nil)
         }
         return writer.finalize()

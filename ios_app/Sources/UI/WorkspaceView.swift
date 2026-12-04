@@ -213,6 +213,19 @@ public struct WorkspaceView: View {
                     tint: .orange,
                     isOn: $vm.presets.weaponForgePlus8
                 )
+                Divider().opacity(0.35)
+
+                let cacheStr = ByteCountFormatter.string(fromByteCount: s.cacheBytes, countStyle: .file)
+                presetRow(
+                    title: "导出时清理广告缓存瘦身",
+                    subtitle: s.cacheFileCount > 0
+                        ? "清理 Library/Caches 与 tmp（\(s.cacheFileCount) 个文件，约释放 \(cacheStr)），不影响存档与账号"
+                        : "当前存档包已很精简，无多余广告缓存",
+                    icon: "trash.slash.fill",
+                    tint: .teal,
+                    isOn: $vm.presets.slimAdCaches
+                )
+                .disabled(s.cacheFileCount == 0)
             }
         }
         .padding(18)
