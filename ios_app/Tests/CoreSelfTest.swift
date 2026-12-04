@@ -299,10 +299,10 @@ struct CoreSelfTest {
             if let rIdx = aHeroes.firstIndex(where: { $0.id == "Ranger" }) {
                 aHeroes[rIdx].unlocked = true
             }
-            let aOut = try GameSaveEngine.apply(
+            let aPresets = GameSaveEngine.initialPresets(for: aLoaded)
+            let aOut = try GameSaveEngine.applyAndExport(
                 session: aLoaded,
-                presets: PresetToggles(),
-                gems: 2026,
+                presets: aPresets,
                 editedHeroes: aHeroes,
                 editedPets: aLoaded.pets,
                 editedMaterials: aMats,
@@ -317,7 +317,7 @@ struct CoreSelfTest {
             expect(aRe.uid == appleSub, "Apple prefixUID preserved after export")
             expect(aRe.materials["material_iron"] == 888, "Apple item_data updated")
             expect((aRe.plistDict["\(appleSub)_c1_unlock"] as? String) == "True", "Apple plist key written with Apple prefix")
-            expect(SaveCrypto.intValue(aRe.plistDict["\(appleSub)_gems"]) == 2026, "Apple plist gems updated")
+            expect(aRe.heroes.first(where: { $0.id == "Ranger" })?.unlocked == true, "Apple Ranger unlocked")
         }
 
         print("ALL SWIFT CORE TESTS PASSED!")
