@@ -248,9 +248,21 @@ public enum GameSaveEngine {
 
     // MARK: - Apply & Package new .gamesave
 
+    public static func initialPresets(for session: LoadedSaveSession) -> PresetOptions {
+        var p = PresetOptions()
+        p.unlockBattlePass = session.battlePass.loaded && session.battlePass.latestHasBuy
+        p.plantPots = Self.plantPotSlots.allSatisfy { session.itemUnlock.contains("plant_pot\($0)") }
+        p.allCharacters = !session.heroes.isEmpty && session.heroes.allSatisfy { $0.unlocked && $0.skills.allSatisfy(\.unlocked) }
+        p.allSkins = !session.heroes.isEmpty && session.heroes.allSatisfy { $0.skins.allSatisfy(\.owned) }
+        p.allPets = !session.pets.isEmpty && session.pets.values.allSatisfy { $0 }
+        p.weaponForgePlus8 = false
+        return p
+    }
+
     public static func applyAndExport(
         session: LoadedSaveSession,
         presets: PresetOptions,
+        initialPresets: PresetOptions? = nil,
         editedHeroes: [HeroModel],
         editedPets: [String: Bool],
         editedMaterials: [String: Int],
@@ -261,6 +273,7 @@ public enum GameSaveEngine {
         editedRoomLevels: [String: Int],
         editedWeaponUsed: [String: Int]
     ) throws -> PatchOutput {
+        let basePresets = initialPresets ?? Self.initialPresets(for: session)
         var game = session.gameDict
         var plist = session.plistDict
         var item = session.itemDict
@@ -279,7 +292,8 @@ public enum GameSaveEngine {
         let prefix = "\(session.uid)_"
 
         // 1. Characters / Skills
-        if presets.allCharacters {
+        let applyAllCharsPreset = presets.allCharacters && !basePresets.allCharacters
+        if applyAllCharsPreset {
             var hu = (game["heroUnlock"] as? [String: Any]) ?? [:]
             var hl = (game["heroLevel"] as? [String: Any]) ?? [:]
             var hsu = (game["heroSkillUnlock"] as? [String: Any]) ?? [:]
@@ -369,7 +383,7 @@ public enum GameSaveEngine {
         }
 
         // 2. Skins
-        if presets.allSkins {
+        if presets.allSkins && !basePresets.allSkins {
             var sl = (game["skinLock"] as? [String: Any]) ?? [:]
             for (h, rawList) in sl {
                 if var list = rawList as? [[String: Any]] {
@@ -420,7 +434,7 @@ public enum GameSaveEngine {
         }
 
         // 3. Pets
-        if presets.allPets {
+        if presets.allPets && !basePresets.allPets {
             var pu = (game["petUnlock"] as? [String: Any]) ?? [:]
             for p in pu.keys {
                 pu[p] = true
@@ -510,12 +524,17 @@ public enum GameSaveEngine {
 
             // itemUnlock + plant pots 3~7
             var finalUnlock = editedItemUnlock
-            if presets.plantPots {
-                for n in plantPotSlots {
-                    let key = "plant_pot\(n)"
-                    if !finalUnlock.contains(key) {
-                        finalUnlock.append(key)
+            if presets.plantPots != basePresets.plantPots {
+                if presets.plantPots {
+                    for n in plantPotSlots {
+                        let key = "plant_pot\(n)"
+                        if !finalUnlock.contains(key) {
+                            finalUnlock.append(key)
+                        }
                     }
+                } else {
+                    let potSet = Set(plantPotSlots.map { "plant_pot\($0)" })
+                    finalUnlock.removeAll { potSet.contains($0) }
                 }
             }
             if finalUnlock != session.itemUnlock {
@@ -599,22 +618,25 @@ public enum GameSaveEngine {
         }
 
         // 7. Battle Pass (训练补给)
-        if presets.unlockBattlePass, var bpData = bp {
+        if presets.unlockBattlePass != basePresets.unlockBattlePass, var bpData = bp {
             if var seasons = bpData["seasonData"] as? [[String: Any]] {
-                var unlockedCount = 0
+                let want = presets.unlockBattlePass
+                var changedCount = 0
                 for i in seasons.indices {
                     if var val = seasons[i]["Value"] as? [String: Any] {
-                        if !(SaveCrypto.boolValue(val["hasBuy"]) ?? false) {
-                            val["hasBuy"] = true
+                        if (SaveCrypto.boolValue(val["hasBuy"]) ?? false) != want {
+                            val["hasBuy"] = want
                             seasons[i]["Value"] = val
-                            unlockedCount += 1
+                            changedCount += 1
                         }
                     }
                 }
-                bpData["seasonData"] = seasons
-                bp = bpData
-                bpDirty = true
-                log.append("✓ 已开通高级训练补给（战令，变更 \(unlockedCount) 期）")
+                if changedCount > 0 {
+                    bpData["seasonData"] = seasons
+                    bp = bpData
+                    bpDirty = true
+                    log.append(want ? "✓ 已开通高级训练补给（战令，变更 \(changedCount) 期）" : "✓ 已关闭高级训练补给（变更 \(changedCount) 期）")
+                }
             }
         }
 

@@ -7,21 +7,22 @@ public extension UTType {
     static let gamesave = UTType(filenameExtension: "gamesave", conformingTo: .data) ?? .data
 }
 
-public struct GameSaveExportDocument: FileDocument {
-    public static var readableContentTypes: [UTType] { [.gamesave, .data] }
-    public var data: Data
+public struct ChangeTimelineItem: Identifiable {
+    public let id = UUID()
+    public let category: String
+    public let icon: String
+    public let tint: Color
+    public let title: String
+    public let detail: String
+}
 
-    public init(data: Data) {
-        self.data = data
-    }
-
-    public init(configuration: ReadConfiguration) throws {
-        self.data = configuration.file.regularFileContents ?? Data()
-    }
-
-    public func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
-    }
+public struct ExportHistoryRecord: Identifiable, Codable {
+    public let id: UUID
+    public let date: Date
+    public let sourceFileName: String
+    public let exportedFileName: String
+    public let uid: String
+    public let items: [String]
 }
 
 @MainActor
@@ -30,7 +31,8 @@ public final class EditorViewModel: ObservableObject {
     @Published public var isBusy: Bool = false
     @Published public var busyMessage: String = ""
 
-    // 一键预设
+    // 一键预设（initialPresets 记录载入时的真实状态，避免已解锁项误算为待修改）
+    @Published public var initialPresets = PresetOptions()
     @Published public var presets = PresetOptions()
 
     // 细调可编辑状态
@@ -44,7 +46,7 @@ public final class EditorViewModel: ObservableObject {
     @Published public var roomLevels: [String: Int] = [:]
     @Published public var weaponUsedTimes: [String: Int] = [:]
 
-    // 导出与日志
+    // 导出、日志与历史时间线
     @Published public var logs: [String] = []
     @Published public var alertTitle: String = ""
     @Published public var alertMessage: String = ""
@@ -52,12 +54,25 @@ public final class EditorViewModel: ObservableObject {
 
     @Published public var exportFileURL: URL?
     @Published public var exportFileName: String = ""
-    @Published public var showExporter: Bool = false
-    @Published public var showShareSheet: Bool = false
     @Published public var localFiles: [URL] = []
+    @Published public var exportHistory: [ExportHistoryRecord] = []
+
+    private static let historyStorageKey = "sk_editor_export_history_v1"
 
     public init() {
         refreshLocalFiles()
+        loadExportHistory()
+    }
+
+    public func openFilePicker() {
+        NativeDocumentPresenter.shared.presentOpenPicker { [weak self] url in
+            self?.loadFromURL(url)
+        }
+    }
+
+    public func shareLastExport() {
+        guard let url = exportFileURL else { return }
+        NativeDocumentPresenter.shared.presentShareSheet(fileURL: url)
     }
 
     public func refreshLocalFiles() {
@@ -103,7 +118,9 @@ public final class EditorViewModel: ObservableObject {
 
     private func applyLoadedSession(_ s: LoadedSaveSession) {
         session = s
-        presets = PresetOptions()
+        let initP = GameSaveEngine.initialPresets(for: s)
+        initialPresets = initP
+        presets = initP
         heroes = s.heroes
         pets = s.pets
         materials = s.materials
@@ -131,6 +148,88 @@ public final class EditorViewModel: ObservableObject {
         hapticLight()
     }
 
+    // MARK: - 角色 & 技能联动规则
+    // 1. 拥有角色默认拥有 1 技能（Key=0），且等级至少为 1；
+    // 2. 未解锁角色时不可开启技能；取消解锁时关闭非默认技能。
+
+    public func setHeroUnlocked(heroIndex: Int, unlocked: Bool) {
+        guard heroes.indices.contains(heroIndex) else { return }
+        heroes[heroIndex].unlocked = unlocked
+        if unlocked {
+            if heroes[heroIndex].level < 1 {
+                heroes[heroIndex].level = 1
+            }
+            if let firstIdx = heroes[heroIndex].skills.firstIndex(where: { $0.key == 0 }) {
+                heroes[heroIndex].skills[firstIdx].unlocked = true
+            }
+        } else {
+            for i in heroes[heroIndex].skills.indices {
+                heroes[heroIndex].skills[i].unlocked = false
+            }
+        }
+        hapticLight()
+    }
+
+    public func setHeroSkill(heroIndex: Int, skillArrayIndex: Int, unlocked: Bool) {
+        guard heroes.indices.contains(heroIndex),
+              heroes[heroIndex].skills.indices.contains(skillArrayIndex) else { return }
+        // 必须先拥有角色
+        guard heroes[heroIndex].unlocked else { return }
+        // 已解锁角色默认自带 1 技能（Key == 0），不允许单独关闭
+        if heroes[heroIndex].skills[skillArrayIndex].key == 0 && !unlocked {
+            return
+        }
+        heroes[heroIndex].skills[skillArrayIndex].unlocked = unlocked
+        hapticLight()
+    }
+
+    public func setAllHeroSkills(heroIndex: Int, unlocked: Bool) {
+        guard heroes.indices.contains(heroIndex), heroes[heroIndex].unlocked else { return }
+        for i in heroes[heroIndex].skills.indices {
+            if heroes[heroIndex].skills[i].key == 0 {
+                heroes[heroIndex].skills[i].unlocked = true
+            } else {
+                heroes[heroIndex].skills[i].unlocked = unlocked
+            }
+        }
+        hapticLight()
+    }
+
+    public func setAllHeroSkins(heroIndex: Int, owned: Bool) {
+        guard heroes.indices.contains(heroIndex) else { return }
+        for i in heroes[heroIndex].skins.indices {
+            heroes[heroIndex].skins[i].owned = owned
+        }
+        hapticLight()
+    }
+
+    /// 工作台「花圃槽位 3~7」开关与花圃页 `itemUnlock` 双向同步。
+    public func setPlantPotsPreset(_ enabled: Bool) {
+        presets.plantPots = enabled
+        if enabled {
+            for n in GameSaveEngine.plantPotSlots {
+                let key = "plant_pot\(n)"
+                if !itemUnlock.contains(key) {
+                    itemUnlock.append(key)
+                }
+            }
+        } else {
+            let potSet = Set(GameSaveEngine.plantPotSlots.map { "plant_pot\($0)" })
+            itemUnlock.removeAll { potSet.contains($0) }
+        }
+        hapticLight()
+    }
+
+    public func setSinglePlantPot(_ potNum: Int, unlocked: Bool) {
+        let key = "plant_pot\(potNum)"
+        if unlocked {
+            if !itemUnlock.contains(key) { itemUnlock.append(key) }
+        } else {
+            itemUnlock.removeAll { $0 == key }
+        }
+        presets.plantPots = GameSaveEngine.plantPotSlots.allSatisfy { itemUnlock.contains("plant_pot\($0)") }
+    }
+
     public func fillGardenMaterials99999() {
         for key in ChineseCatalog.gardenMaterialKeys {
             materials[key] = GameSaveEngine.maxQuantity
@@ -145,73 +244,264 @@ public final class EditorViewModel: ObservableObject {
         hapticLight()
     }
 
-    public func setAllHeroSkills(heroIndex: Int, unlocked: Bool) {
-        guard heroes.indices.contains(heroIndex) else { return }
-        for i in heroes[heroIndex].skills.indices {
-            heroes[heroIndex].skills[i].unlocked = unlocked
+    // MARK: - 本次修改内容实时时间线明细
+
+    public func buildPendingChangeItems() -> [ChangeTimelineItem] {
+        guard let s = session else { return [] }
+        let cat = ChineseCatalog.shared
+        var items: [ChangeTimelineItem] = []
+
+        // 1. 战令
+        if presets.unlockBattlePass != initialPresets.unlockBattlePass {
+            let sidText = s.battlePass.latestSeason.map { "第\($0)期" } ?? "当前期"
+            items.append(ChangeTimelineItem(
+                category: "训练补给",
+                icon: "crown.fill",
+                tint: GlassPalette.warmAmber,
+                title: presets.unlockBattlePass ? "开通高级训练补给（\(sidText)）" : "关闭高级训练补给（\(sidText)）",
+                detail: "bp_data · hasBuy → \(presets.unlockBattlePass ? "true" : "false")"
+            ))
         }
-        hapticLight()
-    }
 
-    public func setAllHeroSkins(heroIndex: Int, owned: Bool) {
-        guard heroes.indices.contains(heroIndex) else { return }
-        for i in heroes[heroIndex].skins.indices {
-            heroes[heroIndex].skins[i].owned = owned
-        }
-        hapticLight()
-    }
-
-    public func pendingChangeCount() -> Int {
-        guard let s = session else { return 0 }
-        var count = 0
-        if presets.allCharacters { count += 1 }
-        if presets.allSkins { count += 1 }
-        if presets.allPets { count += 1 }
-        if presets.plantPots { count += 1 }
-        if presets.weaponForgePlus8 { count += 1 }
-        if presets.unlockBattlePass { count += 1 }
-
-        if !presets.allCharacters {
+        // 2. 一键角色 / 细调角色与技能
+        if presets.allCharacters && !initialPresets.allCharacters {
+            items.append(ChangeTimelineItem(
+                category: "角色与技能",
+                icon: "person.3.fill",
+                tint: GlassPalette.accent,
+                title: "一键全角色解锁 + 全技能 + 等级≥\(presets.targetLevel)",
+                detail: "覆盖全部 \(heroes.count) 名角色"
+            ))
+        } else {
             let origMap = Dictionary(uniqueKeysWithValues: s.heroes.map { ($0.name, $0) })
             for h in heroes {
                 guard let o = origMap[h.name] else { continue }
-                if h.unlocked != o.unlocked { count += 1 }
-                if h.level != o.level { count += 1 }
+                let hName = cat.heroName(h.name)
+                var parts: [String] = []
+                if h.unlocked != o.unlocked {
+                    parts.append(h.unlocked ? "解锁角色" : "取消解锁")
+                }
+                if h.level != o.level {
+                    parts.append("等级 \(o.level) → \(h.level)")
+                }
                 let os = Dictionary(uniqueKeysWithValues: o.skills.map { ($0.key, $0.unlocked) })
-                count += h.skills.filter { $0.unlocked != (os[$0.key] ?? false) }.count
+                for sk in h.skills where sk.unlocked != (os[sk.key] ?? false) {
+                    let sName = cat.skillName(hero: h.name, index: sk.key)
+                    parts.append("\(sk.unlocked ? "解锁" : "关闭")\(sk.key + 1)技能「\(sName)」")
+                }
+                if !parts.isEmpty {
+                    items.append(ChangeTimelineItem(
+                        category: "角色与技能",
+                        icon: "bolt.fill",
+                        tint: GlassPalette.accent,
+                        title: hName,
+                        detail: parts.joined(separator: " · ")
+                    ))
+                }
             }
         }
-        if !presets.allSkins {
+
+        // 3. 皮肤
+        if presets.allSkins && !initialPresets.allSkins {
+            items.append(ChangeTimelineItem(
+                category: "皮肤",
+                icon: "sparkles",
+                tint: .purple,
+                title: "一键解锁全部皮肤",
+                detail: "全部角色已有皮肤槽位"
+            ))
+        } else {
             let origMap = Dictionary(uniqueKeysWithValues: s.heroes.map { ($0.name, $0) })
             for h in heroes {
                 guard let o = origMap[h.name] else { continue }
                 let os = Dictionary(uniqueKeysWithValues: o.skins.map { ($0.key, $0.owned) })
-                count += h.skins.filter { $0.owned != (os[$0.key] ?? false) }.count
+                let added = h.skins.filter { $0.owned && !(os[$0.key] ?? false) }
+                let removed = h.skins.filter { !$0.owned && (os[$0.key] ?? false) }
+                if !added.isEmpty || !removed.isEmpty {
+                    var segs: [String] = []
+                    if !added.isEmpty {
+                        let names = added.prefix(3).map { cat.skinName(hero: h.name, index: $0.key) }.joined(separator: "、")
+                        segs.append("新增 \(names)\(added.count > 3 ? " 等\(added.count)款" : "")")
+                    }
+                    if !removed.isEmpty {
+                        segs.append("取消 \(removed.count) 款")
+                    }
+                    items.append(ChangeTimelineItem(
+                        category: "皮肤",
+                        icon: "sparkles",
+                        tint: .purple,
+                        title: "\(cat.heroName(h.name)) 皮肤",
+                        detail: segs.joined(separator: " · ")
+                    ))
+                }
             }
         }
-        if !presets.allPets {
-            count += pets.filter { s.pets[$0.key] != $0.value }.count
+
+        // 4. 宠物
+        if presets.allPets && !initialPresets.allPets {
+            items.append(ChangeTimelineItem(
+                category: "宠物",
+                icon: "pawprint.fill",
+                tint: GlassPalette.okGreen,
+                title: "一键解锁全部宠物",
+                detail: "共 \(pets.count) 只宠物"
+            ))
+        } else {
+            let addedPets = pets.filter { $0.value && !(s.pets[$0.key] ?? false) }.map { cat.petName($0.key) }.sorted()
+            let removedPets = pets.filter { !$0.value && (s.pets[$0.key] ?? false) }.map { cat.petName($0.key) }.sorted()
+            if !addedPets.isEmpty {
+                items.append(ChangeTimelineItem(
+                    category: "宠物",
+                    icon: "pawprint.fill",
+                    tint: GlassPalette.okGreen,
+                    title: "新增宠物 \(addedPets.count) 只",
+                    detail: addedPets.prefix(5).joined(separator: "、") + (addedPets.count > 5 ? " 等" : "")
+                ))
+            }
+            if !removedPets.isEmpty {
+                items.append(ChangeTimelineItem(
+                    category: "宠物",
+                    icon: "pawprint",
+                    tint: .secondary,
+                    title: "取消宠物 \(removedPets.count) 只",
+                    detail: removedPets.prefix(5).joined(separator: "、") + (removedPets.count > 5 ? " 等" : "")
+                ))
+            }
         }
-        count += materials.filter { s.materials[$0.key] != $0.value }.count
-        count += seeds.filter { s.seeds[$0.key] != $0.value }.count
-        count += blueprints.filter { s.blueprints[$0.key] != $0.value }.count
-        count += weaponUsedTimes.filter { s.weaponUsedTimes[$0.key] != $0.value }.count
-        count += roomLevels.filter { s.roomLevels[$0.key] != $0.value }.count
-        if itemUnlock != s.itemUnlock { count += 1 }
-        if zip(plants, s.plants).contains(where: { $0.plantName != $1.plantName || $0.state != $1.state || $0.watered != $1.watered || $0.fertilized != $1.fertilized }) {
-            count += 1
+
+        // 5. 材料 / 种子 / 蓝图
+        for (k, v) in materials.sorted(by: { $0.key < $1.key }) where s.materials[k] != v {
+            let old = s.materials[k] ?? 0
+            items.append(ChangeTimelineItem(
+                category: "材料",
+                icon: "shippingbox.fill",
+                tint: .blue,
+                title: cat.entityName(k),
+                detail: "\(old) → \(v)"
+            ))
         }
-        return count
+        for (k, v) in seeds.sorted(by: { $0.key < $1.key }) where s.seeds[k] != v {
+            let old = s.seeds[k] ?? 0
+            items.append(ChangeTimelineItem(
+                category: "种子",
+                icon: "leaf.circle.fill",
+                tint: .green,
+                title: cat.entityName(k),
+                detail: "\(old) → \(v)"
+            ))
+        }
+        let addedBps = blueprints.filter { $0.value && !(s.blueprints[$0.key] ?? false) }.map { cat.entityName($0.key) }.sorted()
+        let removedBps = blueprints.filter { !$0.value && (s.blueprints[$0.key] ?? false) }.map { cat.entityName($0.key) }.sorted()
+        if !addedBps.isEmpty {
+            items.append(ChangeTimelineItem(
+                category: "蓝图",
+                icon: "doc.text.fill",
+                tint: .indigo,
+                title: "解锁蓝图 \(addedBps.count) 项",
+                detail: addedBps.prefix(4).joined(separator: "、") + (addedBps.count > 4 ? " 等" : "")
+            ))
+        }
+        if !removedBps.isEmpty {
+            items.append(ChangeTimelineItem(
+                category: "蓝图",
+                icon: "doc.text",
+                tint: .secondary,
+                title: "取消蓝图 \(removedBps.count) 项",
+                detail: removedBps.prefix(4).joined(separator: "、") + (removedBps.count > 4 ? " 等" : "")
+            ))
+        }
+
+        // 6. 武器
+        if presets.weaponForgePlus8 {
+            items.append(ChangeTimelineItem(
+                category: "武器",
+                icon: "hammer.fill",
+                tint: .orange,
+                title: "全部已有武器获取次数 +8",
+                detail: "共 \(weaponUsedTimes.count) 把武器"
+            ))
+        }
+        for (k, v) in weaponUsedTimes.sorted(by: { $0.key < $1.key }) where s.weaponUsedTimes[k] != v {
+            let old = s.weaponUsedTimes[k] ?? 0
+            items.append(ChangeTimelineItem(
+                category: "武器",
+                icon: "flame.fill",
+                tint: .orange,
+                title: cat.entityName(k),
+                detail: "获取次数 \(old) → \(v)"
+            ))
+        }
+
+        // 7. 花圃盆位 / 植物 / 客厅
+        let origSet = Set(s.itemUnlock)
+        let curSet = Set(itemUnlock)
+        let addedUnlock = curSet.subtracting(origSet).map { cat.entityName($0) }.sorted()
+        let removedUnlock = origSet.subtracting(curSet).map { cat.entityName($0) }.sorted()
+        if !addedUnlock.isEmpty {
+            items.append(ChangeTimelineItem(
+                category: "花圃",
+                icon: "square.grid.2x2.fill",
+                tint: .green,
+                title: "新增盆位/解锁项（\(addedUnlock.count) 项）",
+                detail: addedUnlock.joined(separator: "、")
+            ))
+        }
+        if !removedUnlock.isEmpty {
+            items.append(ChangeTimelineItem(
+                category: "花圃",
+                icon: "square.grid.2x2",
+                tint: .secondary,
+                title: "移除盆位/解锁项（\(removedUnlock.count) 项）",
+                detail: removedUnlock.joined(separator: "、")
+            ))
+        }
+        for (cur, orig) in zip(plants, s.plants) {
+            if cur.plantName != orig.plantName || cur.state != orig.state || cur.watered != orig.watered || cur.fertilized != orig.fertilized {
+                let name = cur.plantName.isEmpty ? "清空槽位" : cat.entityName(cur.plantName)
+                items.append(ChangeTimelineItem(
+                    category: "花圃",
+                    icon: "leaf.fill",
+                    tint: GlassPalette.okGreen,
+                    title: "花圃槽位 \(cur.index) → \(name)",
+                    detail: cur.plantName.isEmpty ? "已清空" : "阶段 \(cur.state) · \(cur.watered ? "已浇水" : "未浇水") · \(cur.fertilized ? "已施肥" : "未施肥")"
+                ))
+            }
+        }
+        for (k, v) in roomLevels.sorted(by: { $0.key < $1.key }) where s.roomLevels[k] != v {
+            let old = s.roomLevels[k] ?? 0
+            items.append(ChangeTimelineItem(
+                category: "客厅",
+                icon: "house.fill",
+                tint: GlassPalette.accent,
+                title: cat.entityName(k),
+                detail: "Lv.\(old) → Lv.\(v)"
+            ))
+        }
+
+        return items
     }
+
+    public func pendingChangeCount() -> Int {
+        buildPendingChangeItems().count
+    }
+
+    // MARK: - 导出并记录到时间线历史
 
     public func exportPatchedSave() {
         guard let s = session else {
             presentError("未载入存档", "请先选择一个 .gamesave 存档包")
             return
         }
+        let timelineSummary = buildPendingChangeItems().map { "[\($0.category)] \($0.title)：\($0.detail)" }
+        guard !timelineSummary.isEmpty else {
+            presentError("暂无修改", "请先修改至少一项内容再导出")
+            return
+        }
+
         isBusy = true
         busyMessage = "正在写入并重新校验 .gamesave…"
         let p = presets
+        let initP = initialPresets
         let h = heroes
         let pe = pets
         let m = materials
@@ -228,6 +518,7 @@ public final class EditorViewModel: ObservableObject {
                     try GameSaveEngine.applyAndExport(
                         session: s,
                         presets: p,
+                        initialPresets: initP,
                         editedHeroes: h,
                         editedPets: pe,
                         editedMaterials: m,
@@ -240,23 +531,70 @@ public final class EditorViewModel: ObservableObject {
                     )
                 }.value
 
-                // 写入 App Documents 目录（方便「文件」App 直接看到与导出）
                 let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
                     ?? FileManager.default.temporaryDirectory
                 let destURL = docs.appendingPathComponent(output.suggestedFileName)
                 try output.data.write(to: destURL, options: .atomic)
                 refreshLocalFiles()
 
+                // 写入历史时间线
+                let rec = ExportHistoryRecord(
+                    id: UUID(),
+                    date: Date(),
+                    sourceFileName: s.fileName,
+                    exportedFileName: output.suggestedFileName,
+                    uid: s.uid,
+                    items: timelineSummary
+                )
+                exportHistory.insert(rec, at: 0)
+                if exportHistory.count > 30 {
+                    exportHistory = Array(exportHistory.prefix(30))
+                }
+                saveExportHistory()
+
                 logs.append(contentsOf: ["", "--- 导出完成 ---"] + output.logLines)
                 exportFileURL = destURL
                 exportFileName = output.suggestedFileName
-                showExporter = true
+                isBusy = false
+                busyMessage = ""
                 hapticSuccess()
+
+                // 直接弹出原生导出面板
+                NativeDocumentPresenter.shared.presentExportPicker(fileURL: destURL) { [weak self] savedURL in
+                    guard let self else { return }
+                    if let saved = savedURL {
+                        self.presentInfo(
+                            "导出成功",
+                            "已保存至：\(saved.lastPathComponent)\n（同时已在「我的 iPhone → 元气改档」留存副本）\n\n可直接回到元气骑士，用存档工具导入该 .gamesave 包（建议先断网进游戏核对）。"
+                        )
+                    }
+                }
+                return
             } catch {
                 presentError("导出失败", error.localizedDescription)
             }
             isBusy = false
             busyMessage = ""
+        }
+    }
+
+    public func clearExportHistory() {
+        exportHistory.removeAll()
+        saveExportHistory()
+        hapticLight()
+    }
+
+    private func loadExportHistory() {
+        guard let data = UserDefaults.standard.data(forKey: Self.historyStorageKey),
+              let decoded = try? JSONDecoder().decode([ExportHistoryRecord].self, from: data) else {
+            return
+        }
+        exportHistory = decoded
+    }
+
+    private func saveExportHistory() {
+        if let encoded = try? JSONEncoder().encode(exportHistory) {
+            UserDefaults.standard.set(encoded, forKey: Self.historyStorageKey)
         }
     }
 

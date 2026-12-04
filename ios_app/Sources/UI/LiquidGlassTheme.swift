@@ -180,6 +180,7 @@ public struct LiquidGlassButtonStyle: ButtonStyle {
             fallbackButton(base: base, shape: shape)
             #endif
         }
+        .contentShape(shape)
         .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
         .animation(.spring(response: 0.25, dampingFraction: 0.72), value: configuration.isPressed)
     }

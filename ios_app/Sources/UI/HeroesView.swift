@@ -23,7 +23,8 @@ public struct HeroesView: View {
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 12) {
-                            if vm.presets.allCharacters || vm.presets.allSkins {
+                            if (vm.presets.allCharacters && !vm.initialPresets.allCharacters)
+                                || (vm.presets.allSkins && !vm.initialPresets.allSkins) {
                                 HStack(spacing: 8) {
                                     Image(systemName: "info.circle.fill")
                                         .foregroundStyle(GlassPalette.warmAmber)
@@ -57,7 +58,7 @@ public struct HeroesView: View {
 
     private func heroRow(_ h: HeroModel) -> some View {
         let cat = ChineseCatalog.shared
-        let ownedSk = h.skills.filter(\.unlocked).count
+        let ownedSk = h.unlocked ? max(1, h.skills.filter(\.unlocked).count) : 0
         let ownedSkin = h.skins.filter(\.owned).count
         return HStack(spacing: 14) {
             ZStack {
@@ -72,20 +73,28 @@ public struct HeroesView: View {
                     Text(cat.heroName(h.name))
                         .font(.headline)
                         .foregroundStyle(.primary)
-                    GlassBadge("Lv.\(h.level)", tint: h.unlocked ? GlassPalette.accent : .secondary)
+                    if h.unlocked {
+                        GlassBadge("Lv.\(h.level)", tint: GlassPalette.accent)
+                    } else {
+                        GlassBadge("未解锁", tint: .secondary)
+                    }
                 }
-                Text("技能 \(ownedSk)/\(h.skills.count)  ·  皮肤 \(ownedSkin)/\(h.skins.count)")
+                Text(h.unlocked
+                     ? "技能 \(min(ownedSk, h.skills.count))/\(h.skills.count)  ·  皮肤 \(ownedSkin)/\(h.skins.count)"
+                     : "解锁后自动自带 1 技能  ·  皮肤 \(ownedSkin)/\(h.skins.count)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
+            Spacer(minLength: 0)
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
         .liquidGlassCard(cornerRadius: 20)
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -103,15 +112,23 @@ public struct HeroDetailView: View {
                 VStack(spacing: 16) {
                     // 基础状态卡片
                     VStack(spacing: 14) {
-                        Toggle(isOn: $vm.heroes[heroIndex].unlocked) {
-                            Label("解锁角色", systemImage: "lock.open.fill")
-                                .font(.subheadline.weight(.semibold))
+                        Toggle(isOn: Binding(
+                            get: { vm.heroes[heroIndex].unlocked },
+                            set: { vm.setHeroUnlocked(heroIndex: heroIndex, unlocked: $0) }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label("解锁角色", systemImage: "lock.open.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                Text("拥有角色后默认自带 1 技能，且支持单独解锁 2 / 3 技能")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         .tint(GlassPalette.accent)
 
                         Divider().opacity(0.35)
 
-                        Stepper(value: $vm.heroes[heroIndex].level, in: 0...15) {
+                        Stepper(value: $vm.heroes[heroIndex].level, in: (hero.unlocked ? 1 : 0)...15) {
                             HStack {
                                 Label("角色等级", systemImage: "arrow.up.circle.fill")
                                     .font(.subheadline.weight(.semibold))
@@ -119,42 +136,76 @@ public struct HeroDetailView: View {
                                 GlassBadge("Lv.\(hero.level)", tint: GlassPalette.accent)
                             }
                         }
+                        .disabled(!hero.unlocked)
+                        .opacity(hero.unlocked ? 1 : 0.55)
                     }
                     .padding(18)
                     .liquidGlassCard(cornerRadius: 22)
 
-                    // 技能单项勾选卡片
+                    // 技能单项勾选卡片（依赖先拥有角色）
                     if !hero.skills.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
-                                let owned = hero.skills.filter(\.unlocked).count
+                                let owned = hero.unlocked
+                                    ? hero.skills.filter { $0.key == 0 || $0.unlocked }.count
+                                    : 0
                                 Label("技能（\(owned)/\(hero.skills.count)）", systemImage: "bolt.fill")
                                     .font(.headline)
-                                    .foregroundStyle(GlassPalette.warmAmber)
+                                    .foregroundStyle(hero.unlocked ? GlassPalette.warmAmber : .secondary)
                                 Spacer()
-                                Button("全选") {
-                                    vm.setAllHeroSkills(heroIndex: heroIndex, unlocked: true)
+                                if hero.unlocked {
+                                    if hero.skills.count > 1 {
+                                        Button("全选") {
+                                            vm.setAllHeroSkills(heroIndex: heroIndex, unlocked: true)
+                                        }
+                                        .font(.caption.weight(.semibold))
+                                        Button("仅保留1技能") {
+                                            vm.setAllHeroSkills(heroIndex: heroIndex, unlocked: false)
+                                        }
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                    }
+                                } else {
+                                    GlassBadge("需先解锁角色", tint: .secondary)
                                 }
-                                .font(.caption.weight(.semibold))
-                                Button("全取消") {
-                                    vm.setAllHeroSkills(heroIndex: heroIndex, unlocked: false)
-                                }
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                            }
+
+                            if !hero.unlocked {
+                                Text("当前角色尚未解锁，开启上方「解锁角色」后即可配置全部技能（默认自带 1 技能）。")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
 
                             ForEach(vm.heroes[heroIndex].skills.indices, id: \.self) { sIdx in
                                 let sk = vm.heroes[heroIndex].skills[sIdx]
+                                let isDefaultFirst = (sk.key == 0)
                                 let sname = cat.skillName(hero: hero.name, index: sk.key)
                                 let title = sname.hasPrefix("技能 ") ? sname : "\(sk.key + 1)技能 · \(sname)"
                                 if sIdx > 0 { Divider().opacity(0.3) }
-                                Toggle(title, isOn: $vm.heroes[heroIndex].skills[sIdx].unlocked)
-                                    .font(.subheadline)
-                                    .tint(GlassPalette.warmAmber)
+                                Toggle(isOn: Binding(
+                                    get: {
+                                        guard vm.heroes[heroIndex].unlocked else { return false }
+                                        return isDefaultFirst ? true : vm.heroes[heroIndex].skills[sIdx].unlocked
+                                    },
+                                    set: { newVal in
+                                        vm.setHeroSkill(heroIndex: heroIndex, skillArrayIndex: sIdx, unlocked: newVal)
+                                    }
+                                )) {
+                                    HStack(spacing: 8) {
+                                        Text(title)
+                                            .font(.subheadline)
+                                        if isDefaultFirst && hero.unlocked {
+                                            GlassBadge("默认自带", tint: GlassPalette.okGreen)
+                                        }
+                                    }
+                                }
+                                .tint(GlassPalette.warmAmber)
+                                .disabled(!hero.unlocked || isDefaultFirst)
                             }
                         }
                         .padding(18)
-                        .liquidGlassCard(cornerRadius: 22, tint: GlassPalette.warmAmber)
+                        .liquidGlassCard(cornerRadius: 22, tint: hero.unlocked ? GlassPalette.warmAmber : nil)
+                        .opacity(hero.unlocked ? 1 : 0.68)
                     }
 
                     // 皮肤单项勾选卡片

@@ -74,6 +74,7 @@ public struct WeaponsView: View {
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 12)
                                     .liquidGlassCard(cornerRadius: 18)
+                                    .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
                             }

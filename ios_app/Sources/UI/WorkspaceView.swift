@@ -108,7 +108,7 @@ public struct WorkspaceView: View {
         let unlockedPets = vm.pets.values.filter { $0 }.count
         let bpText: String = {
             if !s.battlePass.loaded { return "未检测到" }
-            let buy = s.battlePass.latestHasBuy || vm.presets.unlockBattlePass
+            let buy = vm.presets.unlockBattlePass
             if let sid = s.battlePass.latestSeason {
                 return "第\(sid)期 · \(buy ? "已开通" : "未开通")"
             }
@@ -140,7 +140,9 @@ public struct WorkspaceView: View {
             VStack(spacing: 12) {
                 presetRow(
                     title: "开通高级训练补给（战令）",
-                    subtitle: s.battlePass.loaded ? "修改 bp_data hasBuy = true，本地立即生效" : "当前包内未找到 bp_data 分片",
+                    subtitle: !s.battlePass.loaded
+                        ? "当前包内未找到 bp_data 分片"
+                        : (s.battlePass.latestHasBuy ? "当前存档已开通（可关闭或保持开启）" : "修改 bp_data hasBuy = true，本地立即生效"),
                     icon: "crown.fill",
                     tint: GlassPalette.warmAmber,
                     isOn: $vm.presets.unlockBattlePass
@@ -193,10 +195,13 @@ public struct WorkspaceView: View {
 
                 presetRow(
                     title: "花圃槽位 3~7 解锁",
-                    subtitle: "自动补齐 plant_pot3 ~ plant_pot7",
+                    subtitle: vm.initialPresets.plantPots ? "当前存档已全部解锁（与花圃页实时同步）" : "自动补齐 plant_pot3 ~ plant_pot7",
                     icon: "leaf.fill",
                     tint: .green,
-                    isOn: $vm.presets.plantPots
+                    isOn: Binding(
+                        get: { vm.presets.plantPots },
+                        set: { vm.setPlantPotsPreset($0) }
+                    )
                 )
 
                 Divider().opacity(0.35)
@@ -271,7 +276,7 @@ public struct WorkspaceView: View {
 
             if vm.exportFileURL != nil {
                 Button {
-                    vm.showShareSheet = true
+                    vm.shareLastExport()
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "paperplane.fill")
@@ -322,6 +327,7 @@ public struct WorkspaceView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.04)))
+                    .contentShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
             }

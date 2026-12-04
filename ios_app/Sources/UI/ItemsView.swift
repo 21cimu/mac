@@ -146,6 +146,7 @@ public struct ItemsView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 13)
             .liquidGlassCard(cornerRadius: 18, tint: encoded ? GlassPalette.warmAmber : nil)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
     }

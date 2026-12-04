@@ -9,6 +9,28 @@ public struct MoreView: View {
                 LiquidGlassCanvas()
                 ScrollView {
                     VStack(spacing: 14) {
+                        // 本次修改与历史时间线模块
+                        NavigationLink {
+                            ChangeTimelineView(vm: vm)
+                        } label: {
+                            let pending = vm.pendingChangeCount()
+                            let histCount = vm.exportHistory.count
+                            let sub: String = {
+                                if pending > 0 {
+                                    return "本次待写入 \(pending) 项变更 · 历史记录 \(histCount) 次"
+                                }
+                                return histCount > 0 ? "已记录 \(histCount) 次改档时间线" : "查看本次新增与历史改档时间线"
+                            }()
+                            moreRow(
+                                title: "修改时间线",
+                                subtitle: sub,
+                                icon: "clock.arrow.circlepath",
+                                tint: GlassPalette.warmAmber,
+                                badge: pending > 0 ? "+\(pending)" : nil
+                            )
+                        }
+                        .buttonStyle(.plain)
+
                         if vm.session != nil {
                             NavigationLink {
                                 PetsView(vm: vm)
@@ -56,7 +78,13 @@ public struct MoreView: View {
         }
     }
 
-    private func moreRow(title: String, subtitle: String, icon: String, tint: Color) -> some View {
+    private func moreRow(
+        title: String,
+        subtitle: String,
+        icon: String,
+        tint: Color,
+        badge: String? = nil
+    ) -> some View {
         HStack(spacing: 14) {
             ZStack {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -67,21 +95,177 @@ public struct MoreView: View {
                     .foregroundStyle(tint)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
+                HStack(spacing: 8) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    if let badge {
+                        GlassBadge(badge, tint: tint)
+                    }
+                }
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 0)
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .liquidGlassCard(cornerRadius: 20, tint: tint)
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// 本次新增/修改内容 + 历史改档时间线
+public struct ChangeTimelineView: View {
+    @ObservedObject var vm: EditorViewModel
+
+    private static let timeFmt: DateFormatter = {
+        let df = DateFormatter()
+        df.dateFormat = "MM-dd HH:mm"
+        return df
+    }()
+
+    public var body: some View {
+        let pending = vm.buildPendingChangeItems()
+        ZStack {
+            LiquidGlassCanvas()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // Section 1: 本次待导出修改
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Label("本次修改内容（待导出）", systemImage: "sparkles")
+                                .font(.headline)
+                                .foregroundStyle(GlassPalette.accent)
+                            Spacer()
+                            GlassBadge("\(pending.count) 项", tint: pending.isEmpty ? .secondary : GlassPalette.okGreen)
+                        }
+
+                        if pending.isEmpty {
+                            Text(vm.session == nil ? "尚未载入存档包" : "本次尚未修改任何内容，改动角色、技能、物品或战令后会实时显示在这里。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.vertical, 6)
+                        } else {
+                            VStack(spacing: 0) {
+                                ForEach(Array(pending.enumerated()), id: \.element.id) { idx, item in
+                                    HStack(alignment: .top, spacing: 12) {
+                                        // 竖向时间线轨道
+                                        VStack(spacing: 0) {
+                                            ZStack {
+                                                Circle()
+                                                    .fill(item.tint.opacity(0.22))
+                                                    .frame(width: 28, height: 28)
+                                                Image(systemName: item.icon)
+                                                    .font(.caption.weight(.bold))
+                                                    .foregroundStyle(item.tint)
+                                            }
+                                            if idx < pending.count - 1 {
+                                                Rectangle()
+                                                    .fill(item.tint.opacity(0.28))
+                                                    .frame(width: 2)
+                                                    .frame(minHeight: 24)
+                                            }
+                                        }
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            HStack(spacing: 6) {
+                                                GlassBadge(item.category, tint: item.tint)
+                                                Text(item.title)
+                                                    .font(.subheadline.weight(.semibold))
+                                            }
+                                            Text(item.detail)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        .padding(.bottom, idx < pending.count - 1 ? 14 : 2)
+                                        Spacer(minLength: 0)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(18)
+                    .liquidGlassCard(cornerRadius: 22, tint: GlassPalette.accent)
+
+                    // Section 2: 历史改档时间线
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Label("历史改档时间线", systemImage: "clock.fill")
+                                .font(.headline)
+                                .foregroundStyle(GlassPalette.warmAmber)
+                            Spacer()
+                            if !vm.exportHistory.isEmpty {
+                                Button("清空") {
+                                    vm.clearExportHistory()
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        if vm.exportHistory.isEmpty {
+                            Text("导出 .gamesave 后会自动把每次新增与修改明细按时间顺序记录在这里。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.vertical, 6)
+                        } else {
+                            VStack(spacing: 0) {
+                                ForEach(Array(vm.exportHistory.enumerated()), id: \.element.id) { idx, rec in
+                                    HStack(alignment: .top, spacing: 12) {
+                                        VStack(spacing: 0) {
+                                            Circle()
+                                                .fill(GlassPalette.warmAmber.gradient)
+                                                .frame(width: 12, height: 12)
+                                                .padding(.top, 5)
+                                            if idx < vm.exportHistory.count - 1 {
+                                                Rectangle()
+                                                    .fill(GlassPalette.warmAmber.opacity(0.32))
+                                                    .frame(width: 2)
+                                                    .frame(maxHeight: .infinity)
+                                            }
+                                        }
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            HStack(spacing: 8) {
+                                                Text(Self.timeFmt.string(from: rec.date))
+                                                    .font(.caption.monospacedDigit().weight(.bold))
+                                                    .foregroundStyle(GlassPalette.warmAmber)
+                                                GlassBadge("UID \(rec.uid)", tint: GlassPalette.accent)
+                                            }
+                                            Text(rec.exportedFileName)
+                                                .font(.caption.weight(.semibold))
+                                                .lineLimit(1)
+                                                .truncationMode(.middle)
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                ForEach(Array(rec.items.enumerated()), id: \.offset) { _, line in
+                                                    Text("• \(line)")
+                                                        .font(.caption2)
+                                                        .foregroundStyle(.secondary)
+                                                }
+                                            }
+                                            .padding(10)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.04)))
+                                        }
+                                        .padding(.bottom, idx < vm.exportHistory.count - 1 ? 16 : 2)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(18)
+                    .liquidGlassCard(cornerRadius: 22, tint: GlassPalette.warmAmber)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+        }
+        .navigationTitle("修改时间线")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -150,13 +334,7 @@ public struct GardenRoomView: View {
                             let key = "plant_pot\(n)"
                             let binding = Binding<Bool>(
                                 get: { vm.itemUnlock.contains(key) },
-                                set: { want in
-                                    if want {
-                                        if !vm.itemUnlock.contains(key) { vm.itemUnlock.append(key) }
-                                    } else {
-                                        vm.itemUnlock.removeAll { $0 == key }
-                                    }
-                                }
+                                set: { want in vm.setSinglePlantPot(n, unlocked: want) }
                             )
                             Toggle("花圃盆位 \(n)", isOn: binding)
                                 .tint(.green)
