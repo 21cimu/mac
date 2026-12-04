@@ -148,9 +148,9 @@ public final class EditorViewModel: ObservableObject {
         hapticLight()
     }
 
-    // MARK: - 角色 & 技能联动规则
-    // 1. 拥有角色默认拥有 1 技能（Key=0），且等级至少为 1；
-    // 2. 未解锁角色时不可开启技能；取消解锁时关闭非默认技能。
+    // MARK: - 角色、默认技能 & 默认皮肤联动规则
+    // 1. 拥有角色默认拥有 1 技能（Key=0）和默认皮肤（Key=0），且等级至少为 1；
+    // 2. 未解锁角色时不可开启技能，默认皮肤也随角色保持未解锁。
 
     public func setHeroUnlocked(heroIndex: Int, unlocked: Bool) {
         guard heroes.indices.contains(heroIndex) else { return }
@@ -159,12 +159,18 @@ public final class EditorViewModel: ObservableObject {
             if heroes[heroIndex].level < 1 {
                 heroes[heroIndex].level = 1
             }
-            if let firstIdx = heroes[heroIndex].skills.firstIndex(where: { $0.key == 0 }) {
-                heroes[heroIndex].skills[firstIdx].unlocked = true
+            if let firstSkill = heroes[heroIndex].skills.firstIndex(where: { $0.key == 0 }) {
+                heroes[heroIndex].skills[firstSkill].unlocked = true
+            }
+            if let defaultSkin = heroes[heroIndex].skins.firstIndex(where: { $0.key == 0 }) {
+                heroes[heroIndex].skins[defaultSkin].owned = true
             }
         } else {
             for i in heroes[heroIndex].skills.indices {
                 heroes[heroIndex].skills[i].unlocked = false
+            }
+            if let defaultSkin = heroes[heroIndex].skins.firstIndex(where: { $0.key == 0 }) {
+                heroes[heroIndex].skins[defaultSkin].owned = false
             }
         }
         hapticLight()
@@ -195,10 +201,26 @@ public final class EditorViewModel: ObservableObject {
         hapticLight()
     }
 
+    public func setHeroSkin(heroIndex: Int, skinArrayIndex: Int, owned: Bool) {
+        guard heroes.indices.contains(heroIndex),
+              heroes[heroIndex].skins.indices.contains(skinArrayIndex) else { return }
+        // 默认皮肤（Key == 0）随角色解锁状态联动，不可单独手动开关
+        if heroes[heroIndex].skins[skinArrayIndex].key == 0 {
+            return
+        }
+        heroes[heroIndex].skins[skinArrayIndex].owned = owned
+        hapticLight()
+    }
+
     public func setAllHeroSkins(heroIndex: Int, owned: Bool) {
         guard heroes.indices.contains(heroIndex) else { return }
+        let heroUnlocked = heroes[heroIndex].unlocked
         for i in heroes[heroIndex].skins.indices {
-            heroes[heroIndex].skins[i].owned = owned
+            if heroes[heroIndex].skins[i].key == 0 {
+                heroes[heroIndex].skins[i].owned = heroUnlocked
+            } else {
+                heroes[heroIndex].skins[i].owned = owned
+            }
         }
         hapticLight()
     }

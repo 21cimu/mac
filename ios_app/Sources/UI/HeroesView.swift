@@ -59,7 +59,7 @@ public struct HeroesView: View {
     private func heroRow(_ h: HeroModel) -> some View {
         let cat = ChineseCatalog.shared
         let ownedSk = h.unlocked ? max(1, h.skills.filter(\.unlocked).count) : 0
-        let ownedSkin = h.skins.filter(\.owned).count
+        let ownedSkin = h.skins.filter { $0.key == 0 ? h.unlocked : $0.owned }.count
         return HStack(spacing: 14) {
             ZStack {
                 Circle()
@@ -119,7 +119,7 @@ public struct HeroDetailView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Label("解锁角色", systemImage: "lock.open.fill")
                                     .font(.subheadline.weight(.semibold))
-                                Text("拥有角色后默认自带 1 技能，且支持单独解锁 2 / 3 技能")
+                                Text("拥有角色后默认自带 1 技能与默认皮肤，并支持单项配置其余技能")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
@@ -208,11 +208,11 @@ public struct HeroDetailView: View {
                         .opacity(hero.unlocked ? 1 : 0.68)
                     }
 
-                    // 皮肤单项勾选卡片
+                    // 皮肤单项勾选卡片（0 · 默认皮肤随角色解锁联动）
                     if !hero.skins.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
-                                let owned = hero.skins.filter(\.owned).count
+                                let owned = hero.skins.filter { $0.key == 0 ? hero.unlocked : $0.owned }.count
                                 Label("皮肤（\(owned)/\(hero.skins.count)）", systemImage: "sparkles")
                                     .font(.headline)
                                     .foregroundStyle(.purple)
@@ -221,7 +221,7 @@ public struct HeroDetailView: View {
                                     vm.setAllHeroSkins(heroIndex: heroIndex, owned: true)
                                 }
                                 .font(.caption.weight(.semibold))
-                                Button("全取消") {
+                                Button(hero.unlocked ? "仅保留默认" : "全取消") {
                                     vm.setAllHeroSkins(heroIndex: heroIndex, owned: false)
                                 }
                                 .font(.caption.weight(.semibold))
@@ -241,12 +241,31 @@ public struct HeroDetailView: View {
 
                             ForEach(indices, id: \.self) { i in
                                 let sk = vm.heroes[heroIndex].skins[i]
+                                let isDefaultSkin = (sk.key == 0)
                                 let nm = cat.skinName(hero: hero.name, index: sk.key)
                                 let label = nm.hasPrefix("皮肤 ") ? nm : "\(sk.key) · \(nm)"
                                 if i != indices.first { Divider().opacity(0.25) }
-                                Toggle(label, isOn: $vm.heroes[heroIndex].skins[i].owned)
-                                    .font(.subheadline)
-                                    .tint(.purple)
+                                Toggle(isOn: Binding(
+                                    get: {
+                                        isDefaultSkin ? vm.heroes[heroIndex].unlocked : vm.heroes[heroIndex].skins[i].owned
+                                    },
+                                    set: { newVal in
+                                        vm.setHeroSkin(heroIndex: heroIndex, skinArrayIndex: i, owned: newVal)
+                                    }
+                                )) {
+                                    HStack(spacing: 8) {
+                                        Text(label)
+                                            .font(.subheadline)
+                                        if isDefaultSkin {
+                                            GlassBadge(
+                                                hero.unlocked ? "默认自带" : "随角色解锁",
+                                                tint: hero.unlocked ? GlassPalette.okGreen : .secondary
+                                            )
+                                        }
+                                    }
+                                }
+                                .tint(.purple)
+                                .disabled(isDefaultSkin)
                             }
                         }
                         .padding(18)
