@@ -1,0 +1,300 @@
+import SwiftUI
+
+public struct WorkspaceView: View {
+    @ObservedObject var vm: EditorViewModel
+    let onPickFile: () -> Void
+
+    public var body: some View {
+        NavigationStack {
+            ZStack {
+                LiquidGlassCanvas()
+                ScrollView {
+                    VStack(spacing: 16) {
+                        headerCard
+                        if let s = vm.session {
+                            metricsGrid(s)
+                            presetsCard(s)
+                            exportCard
+                        } else {
+                            emptyGuideCard
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 32)
+                }
+            }
+            .navigationTitle("元气改档")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onPickFile) {
+                        Label("打开包", systemImage: "folder.badge.plus")
+                    }
+                }
+            }
+        }
+    }
+
+    private var headerCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [GlassPalette.accent, GlassPalette.accentBright],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 50, height: 50)
+                    Image(systemName: vm.session == nil ? "archivebox" : "checkmark.seal.fill")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.white)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(vm.session?.fileName ?? "尚未载入存档包")
+                        .font(.headline)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let s = vm.session {
+                        HStack(spacing: 6) {
+                            GlassBadge("UID \(s.uid)", tint: GlassPalette.accent)
+                            GlassBadge(s.useRijNew ? "新版加密" : "旧版格式", tint: s.useRijNew ? GlassPalette.okGreen : .secondary)
+                        }
+                    } else {
+                        Text("选择游戏导出的 .gamesave 即可离线修改")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(spacing: 10) {
+                Button(action: onPickFile) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.badge.plus")
+                        Text(vm.session == nil ? "选择 .gamesave 存档包" : "切换存档包")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LiquidGlassButtonStyle(prominent: vm.session == nil))
+
+                if vm.session != nil && vm.pendingChangeCount() > 0 {
+                    Button {
+                        vm.resetEdits()
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(LiquidGlassButtonStyle(prominent: false))
+                    .accessibilityLabel("重置修改")
+                }
+            }
+        }
+        .padding(18)
+        .liquidGlassCard(cornerRadius: 24, tint: GlassPalette.accent)
+    }
+
+    @ViewBuilder
+    private func metricsGrid(_ s: LoadedSaveSession) -> some View {
+        let unlockedHeroes = vm.heroes.filter(\.unlocked).count
+        let ownedSkins = vm.heroes.reduce(0) { $0 + $1.skins.filter(\.owned).count }
+        let totalSkins = vm.heroes.reduce(0) { $0 + $1.skins.count }
+        let unlockedPets = vm.pets.values.filter { $0 }.count
+        let bpText: String = {
+            if !s.battlePass.loaded { return "未检测到" }
+            let buy = s.battlePass.latestHasBuy || vm.presets.unlockBattlePass
+            if let sid = s.battlePass.latestSeason {
+                return "第\(sid)期 · \(buy ? "已开通" : "未开通")"
+            }
+            return buy ? "已开通" : "未开通"
+        }()
+
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            GlassMetricPill(title: "角色", value: "\(unlockedHeroes)/\(vm.heroes.count)", icon: "person.3.fill", tint: GlassPalette.accent)
+            GlassMetricPill(title: "皮肤", value: "\(ownedSkins)/\(totalSkins)", icon: "sparkles", tint: Color.purple)
+            GlassMetricPill(title: "训练补给", value: bpText, icon: "crown.fill", tint: GlassPalette.warmAmber)
+            GlassMetricPill(title: "宠物", value: "\(unlockedPets)/\(vm.pets.count)", icon: "pawprint.fill", tint: GlassPalette.okGreen)
+            GlassMetricPill(title: "材料 / 蓝图", value: "\(vm.materials.count) / \(vm.blueprints.values.filter { $0 }.count)", icon: "shippingbox.fill", tint: Color.blue)
+            GlassMetricPill(title: "宝石（只读）", value: s.gemsGame.map(String.init) ?? "—", icon: "diamond.fill", tint: Color.cyan)
+        }
+    }
+
+    @ViewBuilder
+    private func presetsCard(_ s: LoadedSaveSession) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label("一键预设", systemImage: "wand.and.stars")
+                    .font(.headline)
+                Spacer()
+                Text("与细调互斥时一键优先")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            VStack(spacing: 12) {
+                presetRow(
+                    title: "开通高级训练补给（战令）",
+                    subtitle: s.battlePass.loaded ? "修改 bp_data hasBuy = true，本地立即生效" : "当前包内未找到 bp_data 分片",
+                    icon: "crown.fill",
+                    tint: GlassPalette.warmAmber,
+                    isOn: $vm.presets.unlockBattlePass
+                )
+                .disabled(!s.battlePass.loaded)
+
+                Divider().opacity(0.35)
+
+                presetRow(
+                    title: "全角色解锁 + 升级 + 全技能",
+                    subtitle: "全部角色解锁、技能全开并升至目标等级",
+                    icon: "person.crop.circle.badge.checkmark",
+                    tint: GlassPalette.accent,
+                    isOn: $vm.presets.allCharacters
+                )
+
+                if vm.presets.allCharacters {
+                    Stepper(value: $vm.presets.targetLevel, in: 1...15) {
+                        HStack {
+                            Text("一键目标等级")
+                                .font(.subheadline)
+                            Spacer()
+                            GlassBadge("Lv.\(vm.presets.targetLevel)", tint: GlassPalette.accent)
+                        }
+                    }
+                    .padding(.leading, 34)
+                }
+
+                Divider().opacity(0.35)
+
+                presetRow(
+                    title: "全皮肤解锁",
+                    subtitle: "解锁全部角色的已有皮肤槽位",
+                    icon: "sparkles",
+                    tint: .purple,
+                    isOn: $vm.presets.allSkins
+                )
+
+                Divider().opacity(0.35)
+
+                presetRow(
+                    title: "全宠物解锁",
+                    subtitle: "同步写入主存档与配置表",
+                    icon: "pawprint.fill",
+                    tint: GlassPalette.okGreen,
+                    isOn: $vm.presets.allPets
+                )
+
+                Divider().opacity(0.35)
+
+                presetRow(
+                    title: "花圃槽位 3~7 解锁",
+                    subtitle: "自动补齐 plant_pot3 ~ plant_pot7",
+                    icon: "leaf.fill",
+                    tint: .green,
+                    isOn: $vm.presets.plantPots
+                )
+
+                Divider().opacity(0.35)
+
+                presetRow(
+                    title: "常规武器锻造（获取次数 +8）",
+                    subtitle: "已有武器统计次数统一 +8，快速满足锻造门槛",
+                    icon: "hammer.fill",
+                    tint: .orange,
+                    isOn: $vm.presets.weaponForgePlus8
+                )
+            }
+        }
+        .padding(18)
+        .liquidGlassCard(cornerRadius: 24)
+    }
+
+    private func presetRow(
+        title: String,
+        subtitle: String,
+        icon: String,
+        tint: Color,
+        isOn: Binding<Bool>
+    ) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.medium))
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .tint(tint)
+    }
+
+    private var exportCard: some View {
+        let count = vm.pendingChangeCount()
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("写出新 .gamesave 存档包")
+                        .font(.headline)
+                    Text(count > 0 ? "已检测到 \(count) 项修改，保留未改分片与原账号外壳" : "可在上方一键预设，或去下方各页签细调后再导出")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if count > 0 {
+                    GlassBadge("\(count) 项待写", tint: GlassPalette.okGreen)
+                }
+            }
+
+            Button {
+                vm.exportPatchedSave()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "square.and.arrow.up.fill")
+                    Text("应用修改并导出 .gamesave")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LiquidGlassButtonStyle(prominent: true, tint: GlassPalette.accent))
+            .disabled(count == 0 || vm.isBusy)
+            .opacity(count == 0 ? 0.55 : 1)
+        }
+        .padding(18)
+        .liquidGlassCard(cornerRadius: 24, tint: GlassPalette.accentBright)
+    }
+
+    private var emptyGuideCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("使用流程（纯本机离线）", systemImage: "info.circle.fill")
+                .font(.headline)
+                .foregroundStyle(GlassPalette.accent)
+
+            guideStep("1", "游戏内导出存档", "在元气骑士里用存档工具导出 .gamesave 到「文件」App。")
+            guideStep("2", "在本软件打开修改", "点上方「选择 .gamesave 存档包」，支持角色/技能/皮肤单项勾选、材料蓝图武器、开通高级训练补给。")
+            guideStep("3", "导出新包并导入游戏", "点「导出 .gamesave」存回「文件」App，回到游戏导入后建议先断网进游戏确认。")
+        }
+        .padding(18)
+        .liquidGlassCard(cornerRadius: 24)
+    }
+
+    private func guideStep(_ num: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(num)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(GlassPalette.accent.gradient))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}

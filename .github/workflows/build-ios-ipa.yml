@@ -1,0 +1,75 @@
+name: Build iOS SoulKnightEditor IPA
+
+on:
+  push:
+    paths:
+      - 'ios_app/**'
+      - '.github/workflows/build-ios-ipa.yml'
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          ls -ld /Applications/Xcode*.app || true
+          BEST=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$BEST" ]; then
+            echo "Selecting $BEST"
+            sudo xcode-select -s "$BEST/Contents/Developer"
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Run Swift Core Self-Tests
+        run: |
+          swiftc -O -parse-as-library -lz \
+            ios_app/Sources/Core/ZipArchive.swift \
+            ios_app/Sources/Core/SaveCrypto.swift \
+            ios_app/Sources/Core/ChineseCatalog.swift \
+            ios_app/Sources/Core/GameSaveEngine.swift \
+            ios_app/Tests/CoreSelfTest.swift \
+            -o /tmp/core_selftest
+          /tmp/core_selftest ios_app/Resources/strings.json
+
+      - name: Install xcodegen and generate Xcode project
+        run: |
+          brew install xcodegen
+          cd ios_app
+          xcodegen generate
+
+      - name: Build unsigned arm64 iOS App
+        run: |
+          cd ios_app
+          xcodebuild \
+            -project SoulKnightEditor.xcodeproj \
+            -scheme SoulKnightEditor \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CONFIGURATION_BUILD_DIR="$PWD/build_out" \
+            build
+
+      - name: Package unsigned IPA and verify
+        run: |
+          cd ios_app
+          mkdir -p ipa_stage/Payload
+          cp -R build_out/SoulKnightEditor.app ipa_stage/Payload/
+          file ipa_stage/Payload/SoulKnightEditor.app/SoulKnightEditor
+          ls -lh ipa_stage/Payload/SoulKnightEditor.app/strings.json
+          (cd ipa_stage && zip -ry ../SoulKnightEditor.ipa Payload)
+          ls -lh SoulKnightEditor.ipa
+
+      - name: Upload SoulKnightEditor.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoulKnightEditor-ipa
+          path: ios_app/SoulKnightEditor.ipa
+          if-no-files-found: error

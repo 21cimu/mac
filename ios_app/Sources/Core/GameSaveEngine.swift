@@ -1,0 +1,1051 @@
+import Foundation
+import CryptoKit
+
+public enum GameSaveError: LocalizedError {
+    case missingManifest
+    case missingArchive(String)
+    case missingFile(String)
+    case uidNotFound
+    case plistFailed(String)
+    case verificationFailed(Int)
+
+    public var errorDescription: String? {
+        switch self {
+        case .missingManifest: return "不是有效的 .gamesave 存档包（缺少 manifest.json）"
+        case .missingArchive(let n): return "存档包内缺少 \(n)"
+        case .missingFile(let n): return "存档包内缺少核心文件：\(n)"
+        case .uidNotFound: return "无法从配置表或文件名识别账号 UID"
+        case .plistFailed(let msg): return "配置表(plist)解析失败：\(msg)"
+        case .verificationFailed(let n): return "写出后回读校验失败（\(n) 个文件不一致）"
+        }
+    }
+}
+
+public struct SkillEntry: Identifiable, Hashable {
+    public let key: Int
+    public var unlocked: Bool
+    public var id: Int { key }
+}
+
+public struct SkinEntry: Identifiable, Hashable {
+    public let key: Int
+    public var owned: Bool
+    public var id: Int { key }
+}
+
+public struct HeroModel: Identifiable {
+    public let name: String
+    public var unlocked: Bool
+    public var level: Int
+    public var skills: [SkillEntry]
+    public var skins: [SkinEntry]
+    public var id: String { name }
+}
+
+public struct PlantSlot: Identifiable {
+    public let index: Int
+    public var plantName: String
+    public var state: Int
+    public var watered: Bool
+    public var fertilized: Bool
+    public var id: Int { index }
+}
+
+public struct BattlePassInfo {
+    public let loaded: Bool
+    public let latestSeason: Int?
+    public let latestLevel: Int
+    public let latestHasBuy: Bool
+}
+
+public struct PresetOptions {
+    public var allCharacters: Bool = false
+    public var targetLevel: Int = 7
+    public var allSkins: Bool = false
+    public var allPets: Bool = false
+    public var plantPots: Bool = false
+    public var weaponForgePlus8: Bool = false
+    public var unlockBattlePass: Bool = false
+
+    public var anyPreset: Bool {
+        allCharacters || allSkins || allPets || plantPots || weaponForgePlus8 || unlockBattlePass
+    }
+}
+
+public struct LoadedSaveSession {
+    public let fileName: String
+    public let rawArchiveData: Data
+    public let uid: String
+    public let cloudSaveId: String
+    public let useRijNew: Bool
+    public let gemsGame: Int?
+    public let gemsPlist: Int?
+    public let plistRelPath: String
+
+    // 原始解密字典（导出时在此基础上打补丁，绝不破坏未改字段）
+    public let gameDict: [String: Any]
+    public let plistDict: [String: Any]
+    public let itemDict: [String: Any]?
+    public let bpDict: [String: Any]?
+    public let statDict: [String: Any]?
+
+    public let itemSourceName: String?
+    public let bpSourceName: String?
+    public let statSourceName: String?
+    public let inner1Names: Set<String>
+
+    // UI 可编辑初始状态
+    public let heroes: [HeroModel]
+    public let pets: [String: Bool]
+    public let materials: [String: Int]
+    public let seeds: [String: Int]
+    public let blueprints: [String: Bool]
+    public let blueprintsUseInt: Bool
+    public let itemUnlock: [String]
+    public let plants: [PlantSlot]
+    public let roomLevels: [String: Int]
+    public let weaponUsedTimes: [String: Int]
+    public let battlePass: BattlePassInfo
+}
+
+public struct PatchOutput {
+    public let suggestedFileName: String
+    public let data: Data
+    public let changedFiles: [String]
+    public let logLines: [String]
+}
+
+public enum GameSaveEngine {
+    public static let canonicalPetOrder: [String] = [
+        "Cat", "Dog", "Pig", "Slime", "Robot", "Panda", "Rabbit", "CanPig",
+        "TapTap", "Pet4399", "Gugu", "Owl", "Seal", "Bug", "Bat", "Hippo",
+        "Tengo", "Hide", "Pug", "Corgi", "Cat1", "Cat2", "Rabbit1", "Pig1",
+        "LiangSir", "Blagny", "Tortoise", "Serenade", "Dog1", "Cat3", "Cat4",
+        "Dog2", "Dog3", "dragon", "Cat5", "Cat6", "TenOff", "RushDuck",
+        "SacaSaca", "Cat7", "Hammer", "Zongzi", "JiaoDirector", "FeatureBug",
+        "CoinPig", "FireCat", "MiniSlime", "ZongziBro", "Mahhmot", "Capybara",
+        "ShanghaiTower", "TrainerRobot", "FireSnowman", "ChillyGo", "Nian",
+        "CatMecha", "EscapeMonkey", "FishChipKing",
+    ]
+
+    public static let defaultRoomKeys: [String] = ["Chest", "Safe", "Book", "Planet", "CatFood"]
+    public static let plantPotSlots: [Int] = [3, 4, 5, 6, 7]
+    public static let maxQuantity: Int = 99_999
+
+    public static func isEncodedQuantity(_ v: Int) -> Bool {
+        v >= 9_990 && v <= 10_020
+    }
+
+    public static func isWeaponID(_ key: String) -> Bool {
+        key.hasPrefix("weapon_") && !key.hasSuffix("_desc")
+    }
+
+    // MARK: - Load .gamesave
+
+    public static func load(archiveData: Data, fileName: String) throws -> LoadedSaveSession {
+        let outer = try ZipReader(data: archiveData)
+        guard outer.contains("manifest.json") else {
+            throw GameSaveError.missingManifest
+        }
+        guard outer.contains("1.zip") else {
+            throw GameSaveError.missingArchive("1.zip")
+        }
+        guard outer.contains("2.zip") else {
+            throw GameSaveError.missingArchive("2.zip")
+        }
+
+        let inner1 = try ZipReader(data: try outer.read("1.zip"))
+        let inner2 = try ZipReader(data: try outer.read("2.zip"))
+        let inner1Names = Set(inner1.entries.map(\.name))
+
+        // 1. PList
+        guard let plistEntry = inner2.entries.first(where: {
+            $0.name.lowercased().hasSuffix("com.chillyroom.dungeonshooter.plist")
+        }) ?? inner2.entries.first(where: {
+            $0.name.hasPrefix("Preferences/") && $0.name.lowercased().hasSuffix(".plist") && $0.name.lowercased().contains("dungeonshooter")
+        }) else {
+            throw GameSaveError.missingFile("com.ChillyRoom.DungeonShooter.plist")
+        }
+        let plistRaw = try inner2.read(plistEntry)
+        var fmt = PropertyListSerialization.PropertyListFormat.binary
+        let plistAny: Any
+        do {
+            plistAny = try PropertyListSerialization.propertyList(from: plistRaw, options: [], format: &fmt)
+        } catch {
+            throw GameSaveError.plistFailed(error.localizedDescription)
+        }
+        guard let plistDict = plistAny as? [String: Any] else {
+            throw GameSaveError.plistFailed("顶层不是字典")
+        }
+
+        // 2. game.data
+        guard inner1.contains("game.data") else {
+            throw GameSaveError.missingFile("game.data")
+        }
+        let gameDict = try SaveCrypto.decryptGameData(try inner1.read("game.data"))
+
+        // 3. UID & OpenRijTest
+        let uid = try detectUID(plist: plistDict, inner1Names: inner1Names)
+        let cloudSaveId = (plistDict["cloud_save_id"] as? String) ?? ""
+        let openRijVal = plistDict["OpenRijTest_\(uid)"]
+        let useRijNew: Bool = {
+            if let i = SaveCrypto.intValue(openRijVal), i == 1 { return true }
+            if let b = SaveCrypto.boolValue(openRijVal), b { return true }
+            return inner1Names.contains("item_data_\(uid)_.data.new")
+        }()
+
+        // 4. Shards (prefer .data.new when useRijNew)
+        let (itemName, itemDict) = try loadShard(inner: inner1, dtype: "item_data", uid: uid, preferNew: useRijNew)
+        let (bpName, bpDict) = try loadShard(inner: inner1, dtype: "bp_data", uid: uid, preferNew: useRijNew)
+        let (statName, statDict) = try loadShard(inner: inner1, dtype: "statistic", uid: uid, preferNew: useRijNew)
+
+        // 5. Build editable models
+        let heroes = buildHeroes(gameDict: gameDict)
+        let pets = buildPets(gameDict: gameDict)
+        let materials = extractIntDict(itemDict?["materials"])
+        let seeds = extractIntDict(itemDict?["seeds"])
+        let (blueprints, bpUseInt) = extractBlueprints(itemDict?["blueprints"], isNew: itemName?.hasSuffix(".data.new") ?? useRijNew)
+        let itemUnlock = (itemDict?["itemUnlock"] as? [Any])?.compactMap { $0 as? String } ?? []
+        let plants = extractPlants(itemDict?["plants"])
+        let roomLevels = extractRoomLevels(gameDict: gameDict)
+        let weaponUsedTimes = extractWeaponUsedTimes(statDict: statDict)
+        let bpInfo = extractBattlePass(bpDict: bpDict)
+
+        let gemsGame = SaveCrypto.intValue(gameDict["gems"])
+        let gemsPlist = SaveCrypto.intValue(plistDict["\(uid)_gems"]) ?? SaveCrypto.intValue(plistDict["gems"])
+
+        return LoadedSaveSession(
+            fileName: fileName,
+            rawArchiveData: archiveData,
+            uid: uid,
+            cloudSaveId: cloudSaveId,
+            useRijNew: useRijNew,
+            gemsGame: gemsGame,
+            gemsPlist: gemsPlist,
+            plistRelPath: plistEntry.name,
+            gameDict: gameDict,
+            plistDict: plistDict,
+            itemDict: itemDict,
+            bpDict: bpDict,
+            statDict: statDict,
+            itemSourceName: itemName,
+            bpSourceName: bpName,
+            statSourceName: statName,
+            inner1Names: inner1Names,
+            heroes: heroes,
+            pets: pets,
+            materials: materials,
+            seeds: seeds,
+            blueprints: blueprints,
+            blueprintsUseInt: bpUseInt,
+            itemUnlock: itemUnlock,
+            plants: plants,
+            roomLevels: roomLevels,
+            weaponUsedTimes: weaponUsedTimes,
+            battlePass: bpInfo
+        )
+    }
+
+    // MARK: - Apply & Package new .gamesave
+
+    public static func applyAndExport(
+        session: LoadedSaveSession,
+        presets: PresetOptions,
+        editedHeroes: [HeroModel],
+        editedPets: [String: Bool],
+        editedMaterials: [String: Int],
+        editedSeeds: [String: Int],
+        editedBlueprints: [String: Bool],
+        editedItemUnlock: [String],
+        editedPlants: [PlantSlot],
+        editedRoomLevels: [String: Int],
+        editedWeaponUsed: [String: Int]
+    ) throws -> PatchOutput {
+        var game = session.gameDict
+        var plist = session.plistDict
+        var item = session.itemDict
+        var bp = session.bpDict
+        var stat = session.statDict
+
+        var gameDirty = false
+        var plistDirty = false
+        var itemDirty = false
+        var bpDirty = false
+        var statDirty = false
+        var log: [String] = ["开始处理存档：\(session.fileName)（UID \(session.uid)）"]
+
+        let heroIndex = buildHeroIndexMap(gameDict: game)
+        let petIndex = buildPetIndexMap(gameDict: game)
+        let prefix = "\(session.uid)_"
+
+        // 1. Characters / Skills
+        if presets.allCharacters {
+            var hu = (game["heroUnlock"] as? [String: Any]) ?? [:]
+            var hl = (game["heroLevel"] as? [String: Any]) ?? [:]
+            var hsu = (game["heroSkillUnlock"] as? [String: Any]) ?? [:]
+            let lvl = max(1, min(15, presets.targetLevel))
+            for h in hu.keys {
+                hu[h] = true
+                let curLvl = SaveCrypto.intValue(hl[h]) ?? 0
+                if curLvl < lvl { hl[h] = lvl }
+                if let cidx = heroIndex[h] {
+                    plist["\(prefix)c\(cidx)_unlock"] = true
+                    if (SaveCrypto.intValue(plist["\(prefix)c\(cidx)_level"]) ?? 0) < lvl {
+                        plist["\(prefix)c\(cidx)_level"] = lvl
+                    }
+                }
+            }
+            for (h, rawList) in hsu {
+                if var list = rawList as? [[String: Any]] {
+                    for i in list.indices {
+                        list[i]["Value"] = true
+                        if let sk = SaveCrypto.intValue(list[i]["Key"]) {
+                            plist["\(prefix)c_\(h)_skill_\(sk)_unlock"] = 1
+                        }
+                    }
+                    hsu[h] = list
+                }
+            }
+            game["heroUnlock"] = hu
+            game["heroLevel"] = hl
+            game["heroSkillUnlock"] = hsu
+            gameDirty = true
+            plistDirty = true
+            log.append("✓ 一键全角色解锁 + 等级≥\(lvl) + 全技能")
+        } else {
+            // Selective hero / level / per-skill diff
+            var hu = (game["heroUnlock"] as? [String: Any]) ?? [:]
+            var hl = (game["heroLevel"] as? [String: Any]) ?? [:]
+            var hsu = (game["heroSkillUnlock"] as? [String: Any]) ?? [:]
+            let origByHero = Dictionary(uniqueKeysWithValues: session.heroes.map { ($0.name, $0) })
+            var heroChanged = 0
+            var skillChanged = 0
+
+            for hero in editedHeroes {
+                guard let orig = origByHero[hero.name] else { continue }
+                if hero.unlocked != orig.unlocked {
+                    hu[hero.name] = hero.unlocked
+                    if let cidx = heroIndex[hero.name] {
+                        plist["\(prefix)c\(cidx)_unlock"] = hero.unlocked
+                    }
+                    gameDirty = true
+                    plistDirty = true
+                    heroChanged += 1
+                }
+                if hero.level != orig.level {
+                    let clamped = max(0, min(15, hero.level))
+                    hl[hero.name] = clamped
+                    if let cidx = heroIndex[hero.name] {
+                        plist["\(prefix)c\(cidx)_level"] = clamped
+                    }
+                    gameDirty = true
+                    plistDirty = true
+                    heroChanged += 1
+                }
+                let origSkills = Dictionary(uniqueKeysWithValues: orig.skills.map { ($0.key, $0.unlocked) })
+                let changedSkills = hero.skills.filter { $0.unlocked != (origSkills[$0.key] ?? false) }
+                if !changedSkills.isEmpty {
+                    var list = (hsu[hero.name] as? [[String: Any]]) ?? []
+                    for sk in changedSkills {
+                        if let idx = list.firstIndex(where: { SaveCrypto.intValue($0["Key"]) == sk.key }) {
+                            list[idx]["Value"] = sk.unlocked
+                        } else {
+                            list.append(["Key": sk.key, "Value": sk.unlocked])
+                        }
+                        plist["\(prefix)c_\(hero.name)_skill_\(sk.key)_unlock"] = sk.unlocked ? 1 : 0
+                        skillChanged += 1
+                    }
+                    hsu[hero.name] = list
+                    gameDirty = true
+                    plistDirty = true
+                }
+            }
+            if heroChanged > 0 || skillChanged > 0 {
+                game["heroUnlock"] = hu
+                game["heroLevel"] = hl
+                game["heroSkillUnlock"] = hsu
+                log.append("✓ 角色细调：角色/等级变更 \(heroChanged) 项，技能变更 \(skillChanged) 项")
+            }
+        }
+
+        // 2. Skins
+        if presets.allSkins {
+            var sl = (game["skinLock"] as? [String: Any]) ?? [:]
+            for (h, rawList) in sl {
+                if var list = rawList as? [[String: Any]] {
+                    for i in list.indices {
+                        list[i]["Value"] = 1
+                        if let cidx = heroIndex[h], let sk = SaveCrypto.intValue(list[i]["Key"]) {
+                            plist["\(prefix)c\(cidx)_skin\(sk)"] = 1
+                        }
+                    }
+                    sl[h] = list
+                }
+            }
+            game["skinLock"] = sl
+            gameDirty = true
+            plistDirty = true
+            log.append("✓ 一键全皮肤解锁")
+        } else {
+            var sl = (game["skinLock"] as? [String: Any]) ?? [:]
+            let origByHero = Dictionary(uniqueKeysWithValues: session.heroes.map { ($0.name, $0) })
+            var skinChanged = 0
+            for hero in editedHeroes {
+                guard let orig = origByHero[hero.name] else { continue }
+                let origSkins = Dictionary(uniqueKeysWithValues: orig.skins.map { ($0.key, $0.owned) })
+                let diff = hero.skins.filter { $0.owned != (origSkins[$0.key] ?? false) }
+                if !diff.isEmpty {
+                    var list = (sl[hero.name] as? [[String: Any]]) ?? []
+                    for sk in diff {
+                        let v = sk.owned ? 1 : 0
+                        if let idx = list.firstIndex(where: { SaveCrypto.intValue($0["Key"]) == sk.key }) {
+                            list[idx]["Value"] = v
+                        } else {
+                            list.append(["Key": sk.key, "Value": v])
+                        }
+                        if let cidx = heroIndex[hero.name] {
+                            plist["\(prefix)c\(cidx)_skin\(sk.key)"] = v
+                        }
+                        skinChanged += 1
+                    }
+                    sl[hero.name] = list
+                    gameDirty = true
+                    plistDirty = true
+                }
+            }
+            if skinChanged > 0 {
+                game["skinLock"] = sl
+                log.append("✓ 皮肤细调：变更 \(skinChanged) 项")
+            }
+        }
+
+        // 3. Pets
+        if presets.allPets {
+            var pu = (game["petUnlock"] as? [String: Any]) ?? [:]
+            for p in pu.keys {
+                pu[p] = true
+                if let pidx = petIndex[p] {
+                    plist["\(prefix)p\(pidx)_unlock"] = true
+                }
+            }
+            game["petUnlock"] = pu
+            gameDirty = true
+            plistDirty = true
+            log.append("✓ 一键全宠物解锁")
+        } else {
+            var pu = (game["petUnlock"] as? [String: Any]) ?? [:]
+            var petChanged = 0
+            for (p, want) in editedPets where session.pets[p] != want {
+                pu[p] = want
+                if let pidx = petIndex[p] {
+                    plist["\(prefix)p\(pidx)_unlock"] = want
+                }
+                petChanged += 1
+            }
+            if petChanged > 0 {
+                game["petUnlock"] = pu
+                gameDirty = true
+                plistDirty = true
+                log.append("✓ 宠物细调：变更 \(petChanged) 项")
+            }
+        }
+
+        // 4. Room levels
+        var rl = (game["roomObjectLevel"] as? [String: Any]) ?? [:]
+        var roomChanged = 0
+        for (k, v) in editedRoomLevels where session.roomLevels[k] != v {
+            rl[k] = max(0, min(5, v))
+            roomChanged += 1
+        }
+        if roomChanged > 0 {
+            game["roomObjectLevel"] = rl
+            gameDirty = true
+            log.append("✓ 客厅设施等级：变更 \(roomChanged) 项")
+        }
+
+        // 5. Item data (materials, seeds, blueprints, itemUnlock, plants)
+        if var it = item {
+            // Materials
+            var mats = (it["materials"] as? [String: Any]) ?? [:]
+            var matChanged = 0
+            for (k, v) in editedMaterials where session.materials[k] != v {
+                mats[k] = max(0, min(maxQuantity, v))
+                matChanged += 1
+            }
+            if matChanged > 0 {
+                it["materials"] = mats
+                itemDirty = true
+                log.append("✓ 材料修改：\(matChanged) 项")
+            }
+
+            // Seeds
+            var sds = (it["seeds"] as? [String: Any]) ?? [:]
+            var seedChanged = 0
+            for (k, v) in editedSeeds where session.seeds[k] != v {
+                sds[k] = max(0, min(maxQuantity, v))
+                seedChanged += 1
+            }
+            if seedChanged > 0 {
+                it["seeds"] = sds
+                itemDirty = true
+                log.append("✓ 种子修改：\(seedChanged) 项")
+            }
+
+            // Blueprints
+            var bps = (it["blueprints"] as? [String: Any]) ?? [:]
+            var bpChanged = 0
+            for (k, want) in editedBlueprints where session.blueprints[k] != want {
+                if want {
+                    bps[k] = session.blueprintsUseInt ? 1 : "Got"
+                } else {
+                    bps.removeValue(forKey: k)
+                }
+                bpChanged += 1
+            }
+            if bpChanged > 0 {
+                it["blueprints"] = bps
+                itemDirty = true
+                log.append("✓ 蓝图修改：\(bpChanged) 项")
+            }
+
+            // itemUnlock + plant pots 3~7
+            var finalUnlock = editedItemUnlock
+            if presets.plantPots {
+                for n in plantPotSlots {
+                    let key = "plant_pot\(n)"
+                    if !finalUnlock.contains(key) {
+                        finalUnlock.append(key)
+                    }
+                }
+            }
+            if finalUnlock != session.itemUnlock {
+                it["itemUnlock"] = finalUnlock
+                itemDirty = true
+                log.append("✓ 花圃盆位与解锁项已更新（共 \(finalUnlock.count) 项）")
+            }
+
+            // Plants
+            if plantsChanged(orig: session.plants, edited: editedPlants) {
+                var arr = (it["plants"] as? [Any]) ?? []
+                let maxIdx = editedPlants.map(\.index).max() ?? -1
+                while arr.count <= maxIdx {
+                    arr.append(NSNull())
+                }
+                for slot in editedPlants {
+                    let trimmed = slot.plantName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if trimmed.isEmpty {
+                        arr[slot.index] = NSNull()
+                    } else {
+                        var obj = (arr[slot.index] as? [String: Any]) ?? [:]
+                        obj["plantName"] = trimmed
+                        obj["state"] = max(0, min(4, slot.state))
+                        obj["watered"] = slot.watered
+                        obj["fertilized"] = slot.fertilized
+                        arr[slot.index] = obj
+                    }
+                }
+                it["plants"] = arr
+                itemDirty = true
+                log.append("✓ 花圃植物槽位已更新")
+            }
+
+            if itemDirty {
+                item = it
+                // Sync item mirror into game.data.itemData
+                var mirror = (game["itemData"] as? [String: Any]) ?? [:]
+                for field in ["materials", "seeds", "blueprints", "itemUnlock", "plants"] {
+                    if let val = it[field] {
+                        mirror[field] = val
+                    }
+                }
+                game["itemData"] = mirror
+                gameDirty = true
+            }
+        }
+
+        // 6. Statistic (weapons used times)
+        if var st = stat {
+            var sdata = (st["StatisticsData"] as? [String: Any]) ?? [:]
+            var wgs = (sdata["WeaponGameStatisticData"] as? [String: Any]) ?? [:]
+            var used = (wgs["_weaponUsedTimes"] as? [String: Any]) ?? [:]
+            var wChanged = 0
+
+            if presets.weaponForgePlus8 {
+                for (k, v) in used where isWeaponID(k) {
+                    let cur = SaveCrypto.intValue(v) ?? 0
+                    used[k] = min(maxQuantity, cur + 8)
+                    wChanged += 1
+                }
+                if wChanged > 0 {
+                    log.append("✓ 常规武器获取次数 +8（\(wChanged) 把）")
+                }
+            }
+            var manualW = 0
+            for (k, v) in editedWeaponUsed where session.weaponUsedTimes[k] != v {
+                let target = presets.weaponForgePlus8 ? max(v, (SaveCrypto.intValue(used[k]) ?? 0)) : v
+                used[k] = max(0, min(maxQuantity, target))
+                manualW += 1
+            }
+            if manualW > 0 {
+                log.append("✓ 武器获取次数细调：\(manualW) 把")
+            }
+            if wChanged > 0 || manualW > 0 {
+                wgs["_weaponUsedTimes"] = used
+                sdata["WeaponGameStatisticData"] = wgs
+                st["StatisticsData"] = sdata
+                stat = st
+                statDirty = true
+            }
+        }
+
+        // 7. Battle Pass (训练补给)
+        if presets.unlockBattlePass, var bpData = bp {
+            if var seasons = bpData["seasonData"] as? [[String: Any]] {
+                var unlockedCount = 0
+                for i in seasons.indices {
+                    if var val = seasons[i]["Value"] as? [String: Any] {
+                        if !(SaveCrypto.boolValue(val["hasBuy"]) ?? false) {
+                            val["hasBuy"] = true
+                            seasons[i]["Value"] = val
+                            unlockedCount += 1
+                        }
+                    }
+                }
+                bpData["seasonData"] = seasons
+                bp = bpData
+                bpDirty = true
+                log.append("✓ 已开通高级训练补给（战令，变更 \(unlockedCount) 期）")
+            }
+        }
+
+        // 8. Encode modified files for 1.zip & 2.zip
+        var replace1: [String: Data] = [:]
+        var replace2: [String: Data] = [:]
+
+        if gameDirty {
+            replace1["game.data"] = try SaveCrypto.encryptGameData(game)
+        }
+        if itemDirty, let it = item {
+            try emitShardVariants(dict: it, dtype: "item_data", uid: session.uid, useRijNew: session.useRijNew, existing: session.inner1Names, into: &replace1)
+        }
+        if statDirty, let st = stat {
+            try emitShardVariants(dict: st, dtype: "statistic", uid: session.uid, useRijNew: session.useRijNew, existing: session.inner1Names, into: &replace1)
+        }
+        if bpDirty, let bpData = bp {
+            try emitShardVariants(dict: bpData, dtype: "bp_data", uid: session.uid, useRijNew: session.useRijNew, existing: session.inner1Names, into: &replace1)
+        }
+        if plistDirty {
+            let plistBytes = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+            replace2[session.plistRelPath] = plistBytes
+        }
+
+        guard !replace1.isEmpty || !replace2.isEmpty else {
+            throw GameSaveError.missingFile("没有任何改动可写出（请先勾选修改项）")
+        }
+
+        // 9. Rewrite .gamesave (preserving untouched .data.new and all other entries!)
+        let outData = try rewriteGamesave(
+            originalArchive: session.rawArchiveData,
+            replace1: replace1,
+            replace2: replace2,
+            log: &log
+        )
+
+        let stamp = Self.timestampString()
+        let stem = session.fileName.hasSuffix(".gamesave")
+            ? String(session.fileName.dropLast(".gamesave".count))
+            : session.fileName
+        let suggested = "\(stem).改档\(stamp).gamesave"
+        let changedNames = (Array(replace1.keys) + Array(replace2.keys)).sorted()
+
+        return PatchOutput(
+            suggestedFileName: suggested,
+            data: outData,
+            changedFiles: changedNames,
+            logLines: log
+        )
+    }
+
+    // MARK: - Internal helpers
+
+    private static func emitShardVariants(
+        dict: [String: Any],
+        dtype: String,
+        uid: String,
+        useRijNew: Bool,
+        existing: Set<String>,
+        into map: inout [String: Data]
+    ) throws {
+        let legacyName = "\(dtype)_\(uid)_.data"
+        map[legacyName] = try SaveCrypto.encryptShard(dict, filename: legacyName)
+        let uidlessLegacy = "\(dtype).data"
+        if existing.contains(uidlessLegacy) {
+            map[uidlessLegacy] = map[legacyName]
+        }
+        if useRijNew {
+            let newName = "\(dtype)_\(uid)_.data.new"
+            let blob = try SaveCrypto.encryptShard(dict, filename: newName)
+            map[newName] = blob
+            let uidlessNew = "\(dtype).data.new"
+            if existing.contains(uidlessNew) {
+                map[uidlessNew] = blob
+            }
+        }
+    }
+
+    private static func rewriteGamesave(
+        originalArchive: Data,
+        replace1: [String: Data],
+        replace2: [String: Data],
+        log: inout [String]
+    ) throws -> Data {
+        let outer = try ZipReader(data: originalArchive)
+        let manifestRaw = try outer.read("manifest.json")
+        guard var manifest = try JSONSerialization.jsonObject(with: manifestRaw) as? [String: Any] else {
+            throw GameSaveError.missingManifest
+        }
+
+        var newInner: [String: Data] = [:]
+        var changedSizes: [String: Int] = [:]
+
+        if !replace1.isEmpty {
+            newInner["1.zip"] = try rewriteInnerZip(try outer.read("1.zip"), replacements: replace1)
+            for (rel, bytes) in replace1 {
+                changedSizes["Documents/\(rel)"] = bytes.count
+                log.append("  写入 1.zip:\(rel)（\(bytes.count) B）")
+            }
+        }
+        if !replace2.isEmpty {
+            newInner["2.zip"] = try rewriteInnerZip(try outer.read("2.zip"), replacements: replace2)
+            for (rel, bytes) in replace2 {
+                changedSizes["Library/\(rel)"] = bytes.count
+                log.append("  写入 2.zip:\(rel)（\(bytes.count) B）")
+            }
+        }
+
+        // Update manifest.files & rootStatistics
+        var filesList = (manifest["files"] as? [[String: Any]]) ?? []
+        var seen = Set<String>()
+        for i in filesList.indices {
+            if let path = filesList[i]["path"] as? String {
+                seen.insert(path)
+                if let sz = changedSizes[path] {
+                    filesList[i]["size"] = sz
+                }
+            }
+        }
+        for (path, sz) in changedSizes where !seen.contains(path) {
+            filesList.append(["path": path, "size": sz])
+            seen.insert(path)
+        }
+        manifest["files"] = filesList
+
+        var totalBytes = 0
+        var rootStat: [String: (count: Int, bytes: Int)] = [:]
+        for entry in filesList {
+            let path = (entry["path"] as? String) ?? ""
+            let sz = SaveCrypto.intValue(entry["size"]) ?? 0
+            totalBytes += sz
+            let top = path.split(separator: "/", maxSplits: 1).first.map(String.init) ?? ""
+            let prev = rootStat[top] ?? (0, 0)
+            rootStat[top] = (prev.count + 1, prev.bytes + sz)
+        }
+        if var rs = manifest["rootStatistics"] as? [String: [String: Any]] {
+            for (top, s) in rootStat where rs[top] != nil {
+                rs[top]?["fileCount"] = s.count
+                rs[top]?["totalBytes"] = s.bytes
+            }
+            manifest["rootStatistics"] = rs
+        }
+        manifest["totalBytes"] = totalBytes
+        manifest["fileCount"] = filesList.count
+
+        // Update innerArchives sha256 + size
+        if var archives = manifest["innerArchives"] as? [[String: Any]] {
+            for i in archives.indices {
+                if let name = archives[i]["name"] as? String, let blob = newInner[name] {
+                    archives[i]["size"] = blob.count
+                    archives[i]["sha256"] = sha256Hex(blob)
+                }
+            }
+            manifest["innerArchives"] = archives
+        }
+
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        manifest["createdAt"] = iso.string(from: Date())
+
+        let newManifestData = try JSONSerialization.data(withJSONObject: manifest, options: [.withoutEscapingSlashes])
+
+        let writer = ZipWriter()
+        for entry in outer.entries {
+            if entry.name == "manifest.json" {
+                try writer.add(name: entry.name, data: newManifestData, compress: entry.compressionMethod != 0, template: entry)
+            } else if let blob = newInner[entry.name] {
+                try writer.add(name: entry.name, data: blob, compress: entry.compressionMethod != 0, template: entry)
+            } else {
+                try writer.add(name: entry.name, data: try outer.read(entry), compress: entry.compressionMethod != 0, template: entry)
+            }
+        }
+        let finalData = writer.finalize()
+
+        // Read-back verification
+        let verifyOuter = try ZipReader(data: finalData)
+        var bad = 0
+        if !replace1.isEmpty {
+            let v1 = try ZipReader(data: try verifyOuter.read("1.zip"))
+            for (rel, expected) in replace1 {
+                if (try? v1.read(rel)) != expected { bad += 1 }
+            }
+        }
+        if !replace2.isEmpty {
+            let v2 = try ZipReader(data: try verifyOuter.read("2.zip"))
+            for (rel, expected) in replace2 {
+                if (try? v2.read(rel)) != expected { bad += 1 }
+            }
+        }
+        if bad > 0 {
+            throw GameSaveError.verificationFailed(bad)
+        }
+        log.append("✓ 写回校验通过，最终包大小：\(ByteCountFormatter.string(fromByteCount: Int64(finalData.count), countStyle: .file))")
+        return finalData
+    }
+
+    private static func rewriteInnerZip(_ blob: Data, replacements: [String: Data]) throws -> Data {
+        let reader = try ZipReader(data: blob)
+        let writer = ZipWriter()
+        var written = Set<String>()
+        for entry in reader.entries {
+            if let repl = replacements[entry.name] {
+                try writer.add(name: entry.name, data: repl, compress: entry.compressionMethod != 0, template: entry)
+                written.insert(entry.name)
+            } else {
+                try writer.add(name: entry.name, data: try reader.read(entry), compress: entry.compressionMethod != 0, template: entry)
+            }
+        }
+        for (rel, data) in replacements.sorted(by: { $0.key < $1.key }) where !written.contains(rel) {
+            try writer.add(name: rel, data: data, compress: true, template: nil)
+        }
+        return writer.finalize()
+    }
+
+    private static func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func timestampString() -> String {
+        let df = DateFormatter()
+        df.dateFormat = "yyyyMMdd_HHmmss"
+        return df.string(from: Date())
+    }
+
+    private static func detectUID(plist: [String: Any], inner1Names: Set<String>) throws -> String {
+        for key in ["last_account_id", "last_chilly_uid"] {
+            if let s = plist[key] as? String, !s.isEmpty, s.allSatisfy(\.isNumber) {
+                return s
+            }
+            if let i = SaveCrypto.intValue(plist[key]), i > 0 {
+                return String(i)
+            }
+        }
+        if let cid = plist["cloud_save_id"] as? String {
+            for pre in ["IOS_", "TapTap_"] {
+                if let range = cid.range(of: pre) {
+                    let digits = cid[range.upperBound...].prefix(while: \.isNumber)
+                    if !digits.isEmpty { return String(digits) }
+                }
+            }
+        }
+        // Fallback: item_data_<uid>_.data(.new)
+        for name in inner1Names {
+            if name.hasPrefix("item_data_"),
+               let under = name.range(of: "_.data") {
+                let mid = name[name.index(name.startIndex, offsetBy: "item_data_".count)..<under.lowerBound]
+                if !mid.isEmpty && mid.allSatisfy(\.isNumber) {
+                    return String(mid)
+                }
+            }
+        }
+        throw GameSaveError.uidNotFound
+    }
+
+    private static func loadShard(
+        inner: ZipReader,
+        dtype: String,
+        uid: String,
+        preferNew: Bool
+    ) throws -> (String?, [String: Any]?) {
+        let candidates = preferNew
+            ? ["\(dtype)_\(uid)_.data.new", "\(dtype)_\(uid)_.data", "\(dtype).data.new", "\(dtype).data"]
+            : ["\(dtype)_\(uid)_.data", "\(dtype)_\(uid)_.data.new", "\(dtype).data", "\(dtype).data.new"]
+        for name in candidates where inner.contains(name) {
+            let blob = try inner.read(name)
+            let dict = try SaveCrypto.decryptShard(blob, filename: name)
+            return (name, dict)
+        }
+        return (nil, nil)
+    }
+
+    private static func buildHeroIndexMap(gameDict: [String: Any]) -> [String: Int] {
+        var map: [String: Int] = [:]
+        for (i, h) in ChineseCatalog.heroIndexOrder.enumerated() {
+            map[h] = i
+        }
+        if let hu = gameDict["heroUnlock"] as? [String: Any] {
+            var next = map.count
+            for k in hu.keys.sorted() where map[k] == nil {
+                map[k] = next
+                next += 1
+            }
+        }
+        return map
+    }
+
+    private static func buildPetIndexMap(gameDict: [String: Any]) -> [String: Int] {
+        var map: [String: Int] = [:]
+        for (i, p) in canonicalPetOrder.enumerated() {
+            map[p] = i
+        }
+        if let pu = gameDict["petUnlock"] as? [String: Any] {
+            var next = map.count
+            for k in pu.keys.sorted() where map[k] == nil {
+                map[k] = next
+                next += 1
+            }
+        }
+        return map
+    }
+
+    private static func buildHeroes(gameDict: [String: Any]) -> [HeroModel] {
+        let hu = (gameDict["heroUnlock"] as? [String: Any]) ?? [:]
+        let hl = (gameDict["heroLevel"] as? [String: Any]) ?? [:]
+        let hsu = (gameDict["heroSkillUnlock"] as? [String: Any]) ?? [:]
+        let sl = (gameDict["skinLock"] as? [String: Any]) ?? [:]
+
+        var ordered: [String] = ChineseCatalog.heroIndexOrder.filter { hu[$0] != nil || sl[$0] != nil }
+        let extra = Set(hu.keys).union(sl.keys).subtracting(ordered).sorted()
+        ordered.append(contentsOf: extra)
+
+        return ordered.map { hero in
+            let unlocked = SaveCrypto.boolValue(hu[hero]) ?? false
+            let level = SaveCrypto.intValue(hl[hero]) ?? 0
+            let rawSkills = (hsu[hero] as? [[String: Any]]) ?? []
+            let skills = rawSkills.compactMap { e -> SkillEntry? in
+                guard let k = SaveCrypto.intValue(e["Key"]) else { return nil }
+                return SkillEntry(key: k, unlocked: SaveCrypto.boolValue(e["Value"]) ?? false)
+            }.sorted { $0.key < $1.key }
+
+            let rawSkins = (sl[hero] as? [[String: Any]]) ?? []
+            let skins = rawSkins.compactMap { e -> SkinEntry? in
+                guard let k = SaveCrypto.intValue(e["Key"]) else { return nil }
+                let owned = (SaveCrypto.intValue(e["Value"]) ?? 0) == 1
+                return SkinEntry(key: k, owned: owned)
+            }.sorted { $0.key < $1.key }
+
+            return HeroModel(name: hero, unlocked: unlocked, level: level, skills: skills, skins: skins)
+        }
+    }
+
+    private static func buildPets(gameDict: [String: Any]) -> [String: Bool] {
+        let pu = (gameDict["petUnlock"] as? [String: Any]) ?? [:]
+        var out: [String: Bool] = [:]
+        for (k, v) in pu {
+            out[k] = SaveCrypto.boolValue(v) ?? false
+        }
+        return out
+    }
+
+    private static func extractIntDict(_ raw: Any?) -> [String: Int] {
+        guard let d = raw as? [String: Any] else { return [:] }
+        var out: [String: Int] = [:]
+        for (k, v) in d {
+            out[k] = SaveCrypto.intValue(v) ?? 0
+        }
+        return out
+    }
+
+    private static func extractBlueprints(_ raw: Any?, isNew: Bool) -> ([String: Bool], Bool) {
+        guard let d = raw as? [String: Any] else { return ([:], isNew) }
+        var out: [String: Bool] = [:]
+        var sawInt = false
+        for (k, v) in d {
+            if let s = v as? String {
+                out[k] = (s == "Got" || s == "Researched")
+            } else if let i = SaveCrypto.intValue(v) {
+                sawInt = true
+                out[k] = (i == 1 || i == 2)
+            }
+        }
+        return (out, sawInt || isNew)
+    }
+
+    private static func extractPlants(_ raw: Any?) -> [PlantSlot] {
+        let arr = (raw as? [Any]) ?? []
+        let count = max(arr.count, 8)
+        return (0..<count).map { i in
+            if i < arr.count, let obj = arr[i] as? [String: Any] {
+                return PlantSlot(
+                    index: i,
+                    plantName: (obj["plantName"] as? String) ?? "",
+                    state: SaveCrypto.intValue(obj["state"]) ?? 0,
+                    watered: SaveCrypto.boolValue(obj["watered"]) ?? false,
+                    fertilized: SaveCrypto.boolValue(obj["fertilized"]) ?? false
+                )
+            }
+            return PlantSlot(index: i, plantName: "", state: 0, watered: false, fertilized: false)
+        }
+    }
+
+    private static func extractRoomLevels(gameDict: [String: Any]) -> [String: Int] {
+        let rl = (gameDict["roomObjectLevel"] as? [String: Any]) ?? [:]
+        var out: [String: Int] = [:]
+        for k in defaultRoomKeys { out[k] = 0 }
+        for (k, v) in rl {
+            out[k] = SaveCrypto.intValue(v) ?? 0
+        }
+        return out
+    }
+
+    private static func extractWeaponUsedTimes(statDict: [String: Any]?) -> [String: Int] {
+        guard let sd = statDict?["StatisticsData"] as? [String: Any],
+              let wgs = sd["WeaponGameStatisticData"] as? [String: Any],
+              let used = wgs["_weaponUsedTimes"] as? [String: Any] else {
+            return [:]
+        }
+        var out: [String: Int] = [:]
+        for (k, v) in used where isWeaponID(k) {
+            out[k] = SaveCrypto.intValue(v) ?? 0
+        }
+        return out
+    }
+
+    private static func extractBattlePass(bpDict: [String: Any]?) -> BattlePassInfo {
+        guard let seasons = bpDict?["seasonData"] as? [[String: Any]], !seasons.isEmpty else {
+            return BattlePassInfo(loaded: false, latestSeason: nil, latestLevel: 0, latestHasBuy: false)
+        }
+        var parsed: [(sid: Int, level: Int, hasBuy: Bool)] = []
+        for e in seasons {
+            if let v = e["Value"] as? [String: Any] {
+                let sid = SaveCrypto.intValue(v["seasonID"]) ?? SaveCrypto.intValue(e["Key"]) ?? 0
+                let lvl = SaveCrypto.intValue(v["curLevel"]) ?? 0
+                let buy = SaveCrypto.boolValue(v["hasBuy"]) ?? false
+                parsed.append((sid, lvl, buy))
+            }
+        }
+        parsed.sort { $0.sid < $1.sid }
+        if let latest = parsed.last {
+            return BattlePassInfo(loaded: true, latestSeason: latest.sid, latestLevel: latest.level, latestHasBuy: latest.hasBuy)
+        }
+        return BattlePassInfo(loaded: false, latestSeason: nil, latestLevel: 0, latestHasBuy: false)
+    }
+
+    private static func plantsChanged(orig: [PlantSlot], edited: [PlantSlot]) -> Bool {
+        if orig.count != edited.count { return true }
+        for (a, b) in zip(orig, edited) {
+            if a.plantName != b.plantName || a.state != b.state || a.watered != b.watered || a.fertilized != b.fertilized {
+                return true
+            }
+        }
+        return false
+    }
+}
