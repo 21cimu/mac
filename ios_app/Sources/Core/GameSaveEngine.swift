@@ -322,7 +322,7 @@ public enum GameSaveEngine {
                 let curLvl = SaveCrypto.intValue(hl[h]) ?? 0
                 if curLvl < lvl { hl[h] = lvl }
                 if let cidx = heroIndex[h] {
-                    plist["\(prefix)c\(cidx)_unlock"] = true
+                    plist["\(prefix)c\(cidx)_unlock"] = "True"
                     if (SaveCrypto.intValue(plist["\(prefix)c\(cidx)_level"]) ?? 0) < lvl {
                         plist["\(prefix)c\(cidx)_level"] = lvl
                     }
@@ -359,7 +359,7 @@ public enum GameSaveEngine {
                 if hero.unlocked != orig.unlocked {
                     hu[hero.name] = hero.unlocked
                     if let cidx = heroIndex[hero.name] {
-                        plist["\(prefix)c\(cidx)_unlock"] = hero.unlocked
+                        plist["\(prefix)c\(cidx)_unlock"] = hero.unlocked ? "True" : "False"
                     }
                     gameDirty = true
                     plistDirty = true
@@ -458,7 +458,7 @@ public enum GameSaveEngine {
             for p in pu.keys {
                 pu[p] = true
                 if let pidx = petIndex[p] {
-                    plist["\(prefix)p\(pidx)_unlock"] = true
+                    plist["\(prefix)p\(pidx)_unlock"] = "True"
                 }
             }
             game["petUnlock"] = pu
@@ -471,7 +471,7 @@ public enum GameSaveEngine {
             for (p, want) in editedPets where session.pets[p] != want {
                 pu[p] = want
                 if let pidx = petIndex[p] {
-                    plist["\(prefix)p\(pidx)_unlock"] = want
+                    plist["\(prefix)p\(pidx)_unlock"] = want ? "True" : "False"
                 }
                 petChanged += 1
             }
