@@ -1,7 +1,7 @@
 import Foundation
 import zlib
 
-/// 轻量纯 Swift ZIP 读写器（仅依赖系统内置 zlib），保留条目顺序、压缩方式、时间戳与权限。
+/// 轻量纯 Swift ZIP/ZIP64 读写器（仅依赖系统内置 zlib），保留条目顺序、压缩方式、时间戳与权限。
 public enum ZipError: LocalizedError {
     case invalidArchive(String)
     case unsupportedCompression(UInt16, String)
@@ -24,13 +24,13 @@ public struct ZipEntry {
     public let modTime: UInt16
     public let modDate: UInt16
     public let crc32: UInt32
-    public let compressedSize: UInt32
-    public let uncompressedSize: UInt32
+    public let compressedSize: UInt64
+    public let uncompressedSize: UInt64
     public let externalAttr: UInt32
     public let internalAttr: UInt16
     public let versionMadeBy: UInt16
     public let flags: UInt16
-    public let localHeaderOffset: UInt32
+    public let localHeaderOffset: UInt64
     public let comment: Data
 }
 
@@ -60,19 +60,35 @@ public final class ZipReader {
             throw ZipError.invalidArchive("未找到 ZIP 结尾目录(EOCD)")
         }
 
-        let cdCount = Int(Self.u16(data, eocd + 10))
-        let cdSize = Int(Self.u32(data, eocd + 12))
-        let cdOffset = Int(Self.u32(data, eocd + 16))
-        guard cdOffset >= 0 && cdOffset + cdSize <= data.count else {
-            throw ZipError.invalidArchive("中央目录越界")
+        var cdCount = UInt64(Self.u16(data, eocd + 10))
+        var cdSize = UInt64(Self.u32(data, eocd + 12))
+        var cdOffset = UInt64(Self.u32(data, eocd + 16))
+
+        // 处理 ZIP64 EOCD Locator (0x07064b50) 与 ZIP64 EOCD (0x06064b50)
+        if cdCount == 0xFFFF || cdSize == 0xFFFFFFFF || cdOffset == 0xFFFFFFFF {
+            let locPos = eocd - 20
+            if locPos >= 0 && Self.u32(data, locPos) == 0x07064b50 {
+                let z64Offset = Int(Self.u64(data, locPos + 8))
+                if z64Offset >= 0 && z64Offset + 56 <= data.count && Self.u32(data, z64Offset) == 0x06064b50 {
+                    if cdCount == 0xFFFF { cdCount = Self.u64(data, z64Offset + 32) }
+                    if cdSize == 0xFFFFFFFF { cdSize = Self.u64(data, z64Offset + 40) }
+                    if cdOffset == 0xFFFFFFFF { cdOffset = Self.u64(data, z64Offset + 48) }
+                }
+            }
+        }
+
+        guard cdOffset <= UInt64(data.count), cdOffset + cdSize <= UInt64(data.count) else {
+            throw ZipError.invalidArchive("中央目录越界(offset=\(cdOffset), size=\(cdSize), file=\(data.count))")
         }
 
         var list: [ZipEntry] = []
-        list.reserveCapacity(cdCount)
+        list.reserveCapacity(Int(min(cdCount, 65536)))
         var map: [String: ZipEntry] = [:]
-        var pos = cdOffset
-        for _ in 0..<cdCount {
-            guard pos + 46 <= data.count, Self.u32(data, pos) == 0x02014b50 else {
+        var pos = Int(cdOffset)
+        let cdEnd = Int(cdOffset + cdSize)
+
+        for _ in 0..<Int(cdCount) {
+            guard pos + 46 <= cdEnd, Self.u32(data, pos) == 0x02014b50 else {
                 throw ZipError.invalidArchive("中央目录签名错误")
             }
             let versionMadeBy = Self.u16(data, pos + 4)
@@ -81,14 +97,14 @@ public final class ZipReader {
             let modTime = Self.u16(data, pos + 12)
             let modDate = Self.u16(data, pos + 14)
             let crc = Self.u32(data, pos + 16)
-            let compSize = Self.u32(data, pos + 20)
-            let uncompSize = Self.u32(data, pos + 24)
+            let compSize32 = Self.u32(data, pos + 20)
+            let uncompSize32 = Self.u32(data, pos + 24)
             let nameLen = Int(Self.u16(data, pos + 28))
             let extraLen = Int(Self.u16(data, pos + 30))
             let commentLen = Int(Self.u16(data, pos + 32))
             let internalAttr = Self.u16(data, pos + 36)
             let externalAttr = Self.u32(data, pos + 38)
-            let localOffset = Self.u32(data, pos + 42)
+            let localOffset32 = Self.u32(data, pos + 42)
 
             let nameStart = pos + 46
             let extraStart = nameStart + nameLen
@@ -97,6 +113,40 @@ public final class ZipReader {
             guard nextPos <= data.count else {
                 throw ZipError.invalidArchive("条目越界")
             }
+
+            var compSize = UInt64(compSize32)
+            var uncompSize = UInt64(uncompSize32)
+            var localOffset = UInt64(localOffset32)
+
+            // 解析 ZIP64 扩展字段 (Header ID = 0x0001)
+            if extraLen >= 4 && (compSize32 == 0xFFFFFFFF || uncompSize32 == 0xFFFFFFFF || localOffset32 == 0xFFFFFFFF) {
+                var ep = extraStart
+                while ep + 4 <= commentStart {
+                    let headerID = Self.u16(data, ep)
+                    let chunkLen = Int(Self.u16(data, ep + 2))
+                    let chunkStart = ep + 4
+                    let chunkEnd = chunkStart + chunkLen
+                    if chunkEnd > commentStart { break }
+                    if headerID == 0x0001 {
+                        var cur = chunkStart
+                        if uncompSize32 == 0xFFFFFFFF && cur + 8 <= chunkEnd {
+                            uncompSize = Self.u64(data, cur)
+                            cur += 8
+                        }
+                        if compSize32 == 0xFFFFFFFF && cur + 8 <= chunkEnd {
+                            compSize = Self.u64(data, cur)
+                            cur += 8
+                        }
+                        if localOffset32 == 0xFFFFFFFF && cur + 8 <= chunkEnd {
+                            localOffset = Self.u64(data, cur)
+                            cur += 8
+                        }
+                        break
+                    }
+                    ep = chunkEnd
+                }
+            }
+
             let nameData = data.subdata(in: nameStart..<extraStart)
             let name = String(data: nameData, encoding: .utf8) ?? String(decoding: nameData, as: UTF8.self)
             let comment = commentLen > 0 ? data.subdata(in: commentStart..<nextPos) : Data()
@@ -137,16 +187,17 @@ public final class ZipReader {
 
     public func read(_ entry: ZipEntry) throws -> Data {
         let lh = Int(entry.localHeaderOffset)
-        guard lh + 30 <= data.count, Self.u32(data, lh) == 0x04034b50 else {
+        guard lh >= 0 && lh + 30 <= data.count, Self.u32(data, lh) == 0x04034b50 else {
             throw ZipError.invalidArchive("本地头签名无效：\(entry.name)")
         }
         let nameLen = Int(Self.u16(data, lh + 26))
         let extraLen = Int(Self.u16(data, lh + 28))
         let payloadStart = lh + 30 + nameLen + extraLen
-        let payloadEnd = payloadStart + Int(entry.compressedSize)
-        guard payloadEnd <= data.count else {
-            throw ZipError.invalidArchive("数据段越界：\(entry.name)")
+        guard entry.compressedSize <= UInt64(data.count),
+              payloadStart <= data.count - Int(entry.compressedSize) else {
+            throw ZipError.invalidArchive("数据段越界：\(entry.name)（start=\(payloadStart), comp=\(entry.compressedSize), total=\(data.count)）")
         }
+        let payloadEnd = payloadStart + Int(entry.compressedSize)
         let compressed = data.subdata(in: payloadStart..<payloadEnd)
         let out: Data
         switch entry.compressionMethod {
@@ -170,6 +221,12 @@ public final class ZipReader {
 
     fileprivate static func u32(_ d: Data, _ o: Int) -> UInt32 {
         UInt32(d[o]) | (UInt32(d[o + 1]) << 8) | (UInt32(d[o + 2]) << 16) | (UInt32(d[o + 3]) << 24)
+    }
+
+    fileprivate static func u64(_ d: Data, _ o: Int) -> UInt64 {
+        let lo = UInt64(u32(d, o))
+        let hi = UInt64(u32(d, o + 4))
+        return lo | (hi << 32)
     }
 
     public static func computeCRC32(_ data: Data) -> UInt32 {
@@ -301,10 +358,9 @@ public final class ZipWriter {
         let payload: Data = compress ? try ZipReader.rawDeflate(data, name: name) : data
 
         let (dosTime, dosDate) = Self.dosDateTime(template: template)
-        let flags: UInt16 = ((template?.flags ?? 0) & ~UInt16(0x0008)) | UInt16(0x0800) // UTF-8 flag, no data descriptor
+        let flags: UInt16 = ((template?.flags ?? 0) & ~UInt16(0x0008)) | UInt16(0x0800)
         let localOffset = UInt32(body.count)
 
-        // Local File Header
         Self.appendU32(&body, 0x04034b50)
         Self.appendU16(&body, 20)
         Self.appendU16(&body, flags)
@@ -362,7 +418,6 @@ public final class ZipWriter {
         }
         var out = body
         out.append(cd)
-        // EOCD
         Self.appendU32(&out, 0x06054b50)
         Self.appendU16(&out, 0)
         Self.appendU16(&out, 0)

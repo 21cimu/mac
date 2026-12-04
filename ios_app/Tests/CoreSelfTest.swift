@@ -179,6 +179,36 @@ struct CoreSelfTest {
             expect(expectedHex == actualHex, "manifest sha256 matches \(name)")
         }
 
+        // Verify ZIP64 extra field (0x0001) reading when 32-bit size fields are 0xFFFFFFFF
+        do {
+            let payload = Data("hello-zip64-payload".utf8)
+            let crc = ZipReader.computeCRC32(payload)
+            let nameBytes = Data("1.zip".utf8)
+            var z64 = Data()
+            func put16(_ v: UInt16) { z64.append(UInt8(v & 0xFF)); z64.append(UInt8(v >> 8)) }
+            func put32(_ v: UInt32) { put16(UInt16(v & 0xFFFF)); put16(UInt16(v >> 16)) }
+            func put64(_ v: UInt64) { put32(UInt32(v & 0xFFFFFFFF)); put32(UInt32(v >> 32)) }
+            // Local file header
+            put32(0x04034b50); put16(45); put16(0); put16(0); put16(0); put16(0)
+            put32(crc); put32(0xFFFFFFFF); put32(0xFFFFFFFF)
+            put16(UInt16(nameBytes.count)); put16(20)
+            z64.append(nameBytes)
+            put16(0x0001); put16(16); put64(UInt64(payload.count)); put64(UInt64(payload.count))
+            z64.append(payload)
+            let cdOff = UInt32(z64.count)
+            // Central directory header with 0xFFFFFFFF sizes + ZIP64 extra field
+            put32(0x02014b50); put16(45); put16(45); put16(0); put16(0); put16(0); put16(0)
+            put32(crc); put32(0xFFFFFFFF); put32(0xFFFFFFFF)
+            put16(UInt16(nameBytes.count)); put16(20); put16(0); put16(0); put16(0); put32(0); put32(0)
+            z64.append(nameBytes)
+            put16(0x0001); put16(16); put64(UInt64(payload.count)); put64(UInt64(payload.count))
+            let cdSz = UInt32(z64.count) - cdOff
+            // EOCD
+            put32(0x06054b50); put16(0); put16(0); put16(1); put16(1); put32(cdSz); put32(cdOff); put16(0)
+            let zr = try ZipReader(data: z64)
+            expect(try zr.read("1.zip") == payload, "ZIP64 0x0001 extra field read")
+        }
+
         print("ALL SWIFT CORE TESTS PASSED!")
     }
 }
