@@ -63,7 +63,7 @@ public struct WorkspaceView: View {
                         .truncationMode(.middle)
                     if let s = vm.session {
                         HStack(spacing: 6) {
-                            GlassBadge("UID \(s.uid)", tint: GlassPalette.accent)
+                            GlassBadge("UID \(s.displayUID)", tint: GlassPalette.accent)
                             GlassBadge(s.useRijNew ? "新版加密" : "旧版格式", tint: s.useRijNew ? GlassPalette.okGreen : .secondary)
                         }
                     } else {

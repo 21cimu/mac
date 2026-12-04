@@ -76,8 +76,19 @@ public struct PresetOptions {
 public struct LoadedSaveSession {
     public let fileName: String
     public let rawArchiveData: Data
+    /// 实际用于分片文件名与 plist 键名的前缀（手机号账号为数字 UID，Apple 登录为 000xxx... 字符串）
     public let uid: String
+    /// 凉屋数字账号 ID（如 237179575；无法区分时与 uid 相同）
+    public let chillyUid: String
     public let cloudSaveId: String
+
+    public var isAppleLogin: Bool {
+        uid != chillyUid && uid.contains(".")
+    }
+
+    public var displayUID: String {
+        isAppleLogin ? "\(chillyUid) (Apple)" : chillyUid
+    }
     public let useRijNew: Bool
     public let gemsGame: Int?
     public let gemsPlist: Int?
@@ -187,10 +198,13 @@ public enum GameSaveEngine {
         }
         let gameDict = try SaveCrypto.decryptGameData(try inner1.read("game.data"))
 
-        // 3. UID & OpenRijTest
-        let uid = try detectUID(plist: plistDict, inner1Names: inner1Names)
-        let cloudSaveId = (plistDict["cloud_save_id"] as? String) ?? ""
-        let openRijVal = plistDict["OpenRijTest_\(uid)"]
+        // 3. UID (兼容手机号数字 UID 与 Apple 登录前缀) & OpenRijTest
+        let (uid, chillyUid) = try detectAccountIDs(plist: plistDict, inner1Names: inner1Names)
+        let cloudSaveId = (plistDict["\(uid)_cloudSaveId"] as? String)
+            ?? (plistDict["cloudSaveId"] as? String)
+            ?? (plistDict["cloud_save_id"] as? String)
+            ?? ""
+        let openRijVal = plistDict["OpenRijTest_\(uid)"] ?? plistDict["OpenRijTest_\(chillyUid)"]
         let useRijNew: Bool = {
             if let i = SaveCrypto.intValue(openRijVal), i == 1 { return true }
             if let b = SaveCrypto.boolValue(openRijVal), b { return true }
@@ -235,6 +249,7 @@ public enum GameSaveEngine {
             fileName: fileName,
             rawArchiveData: archiveData,
             uid: uid,
+            chillyUid: chillyUid,
             cloudSaveId: cloudSaveId,
             useRijNew: useRijNew,
             gemsGame: gemsGame,
@@ -304,7 +319,10 @@ public enum GameSaveEngine {
         var itemDirty = false
         var bpDirty = false
         var statDirty = false
-        var log: [String] = ["开始处理存档：\(session.fileName)（UID \(session.uid)）"]
+        var log: [String] = ["开始处理存档：\(session.fileName)（UID \(session.displayUID)）"]
+        if session.isAppleLogin {
+            log.append("  Apple 存档前缀：\(session.uid)")
+        }
 
         let heroIndex = buildHeroIndexMap(gameDict: game)
         let petIndex = buildPetIndexMap(gameDict: game)
@@ -949,32 +967,115 @@ public enum GameSaveEngine {
         return df.string(from: Date())
     }
 
-    private static func detectUID(plist: [String: Any], inner1Names: Set<String>) throws -> String {
+    private static func hasAccountData(prefix: String, plist: [String: Any], inner1Names: Set<String>) -> Bool {
+        guard !prefix.isEmpty, prefix.uppercased() != "LOCAL" else { return false }
+        return inner1Names.contains("item_data_\(prefix)_.data.new")
+            || inner1Names.contains("item_data_\(prefix)_.data")
+            || inner1Names.contains("setting_\(prefix)_.data.new")
+            || inner1Names.contains("setting_\(prefix)_.data")
+            || plist["\(prefix)_c0_unlock"] != nil
+            || plist["\(prefix)_has_tutorial"] != nil
+    }
+
+    private static func detectAccountIDs(plist: [String: Any], inner1Names: Set<String>) throws -> (prefixUID: String, chillyUid: String) {
+        // 1. 先解析凉屋数字 UID (chillyUid)
+        var numericUID: String? = nil
         for key in ["last_account_id", "last_chilly_uid"] {
             if let s = plist[key] as? String, !s.isEmpty, s.allSatisfy(\.isNumber) {
-                return s
+                numericUID = s
+                break
             }
             if let i = SaveCrypto.intValue(plist[key]), i > 0 {
-                return String(i)
+                numericUID = String(i)
+                break
             }
         }
-        if let cid = plist["cloud_save_id"] as? String {
-            for pre in ["IOS_", "TapTap_"] {
-                if let range = cid.range(of: pre) {
-                    let digits = cid[range.upperBound...].prefix(while: \.isNumber)
-                    if !digits.isEmpty { return String(digits) }
+        var appleSub: String? = nil
+        if let sdkStr = plist["SdkUserCacheV2#1"] as? String,
+           let sdkData = sdkStr.data(using: .utf8),
+           let sdkObj = try? JSONSerialization.jsonObject(with: sdkData) as? [String: Any] {
+            if numericUID == nil, let idVal = SaveCrypto.intValue(sdkObj["Id"]), idVal > 0 {
+                numericUID = String(idVal)
+            }
+            if let native = sdkObj["NativeUserInfo"] as? [String: Any],
+               let nType = native["type"] as? String, nType.lowercased() == "apple",
+               let nid = native["id"] as? String, !nid.isEmpty {
+                appleSub = nid
+            } else if let apple = sdkObj["Apple"] as? [String: Any],
+                      let sub = apple["sub"] as? String, !sub.isEmpty {
+                appleSub = sub
+            }
+        }
+        if numericUID == nil {
+            for ckey in ["cloudSaveId", "cloud_save_id"] {
+                if let cid = plist[ckey] as? String {
+                    for pre in ["IOS_", "TapTap_"] {
+                        if let range = cid.range(of: pre) {
+                            let digits = cid[range.upperBound...].prefix(while: \.isNumber)
+                            if !digits.isEmpty {
+                                numericUID = String(digits)
+                                break
+                            }
+                        }
+                    }
+                }
+                if numericUID != nil { break }
+            }
+        }
+
+        // 2. 解析实际用于分片文件名与 plist 键名的前缀 (Apple 登录用 sub，普通登录用数字 UID)
+        if let sub = appleSub, hasAccountData(prefix: sub, plist: plist, inner1Names: inner1Names) {
+            return (sub, numericUID ?? sub)
+        }
+        if let num = numericUID,
+           let mapStr = plist["AccountSaveSettingsIds"] as? String,
+           let mapData = mapStr.data(using: .utf8),
+           let mapObj = try? JSONSerialization.jsonObject(with: mapData) as? [String: Any] {
+            // 优先匹配非纯数字（如 Apple sub）映射到当前 chillyUid 的键，其次匹配同名键
+            let matchingKeys = mapObj.compactMap { (k, v) -> String? in
+                let vs = (v as? String) ?? SaveCrypto.intValue(v).map(String.init)
+                return vs == num ? k : nil
+            }
+            if let appleKey = matchingKeys.first(where: { $0.contains(".") && hasAccountData(prefix: $0, plist: plist, inner1Names: inner1Names) }) {
+                return (appleKey, num)
+            }
+            if let anyKey = matchingKeys.first(where: { hasAccountData(prefix: $0, plist: plist, inner1Names: inner1Names) }) {
+                return (anyKey, num)
+            }
+        }
+        if let histStr = plist["UsedAccountsHistory"] as? String,
+           let histData = histStr.data(using: .utf8),
+           let histObj = try? JSONSerialization.jsonObject(with: histData) as? [String: Any],
+           let list = histObj["_list"] as? [String] {
+            for candidate in list where hasAccountData(prefix: candidate, plist: plist, inner1Names: inner1Names) {
+                if let num = numericUID, candidate == num || candidate.contains(".") {
+                    return (candidate, num)
+                }
+                if numericUID == nil {
+                    return (candidate, candidate)
                 }
             }
         }
-        // Fallback: item_data_<uid>_.data(.new)
-        for name in inner1Names {
+        if let num = numericUID, hasAccountData(prefix: num, plist: plist, inner1Names: inner1Names) {
+            return (num, num)
+        }
+
+        // 3. Fallback: 扫描 item_data_<prefix>_.data(.new)（兼容数字 UID 与 Apple 前缀，排除 LOCAL）
+        var found: [String] = []
+        for name in inner1Names.sorted() {
             if name.hasPrefix("item_data_"),
                let under = name.range(of: "_.data") {
-                let mid = name[name.index(name.startIndex, offsetBy: "item_data_".count)..<under.lowerBound]
-                if !mid.isEmpty && mid.allSatisfy(\.isNumber) {
-                    return String(mid)
+                let mid = String(name[name.index(name.startIndex, offsetBy: "item_data_".count)..<under.lowerBound])
+                if !mid.isEmpty && mid.uppercased() != "LOCAL" && !found.contains(mid) {
+                    found.append(mid)
                 }
             }
+        }
+        if let first = found.first {
+            return (first, numericUID ?? first)
+        }
+        if let num = numericUID {
+            return (num, num)
         }
         throw GameSaveError.uidNotFound
     }

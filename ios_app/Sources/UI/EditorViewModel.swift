@@ -136,7 +136,7 @@ public final class EditorViewModel: ObservableObject {
 
         var lines: [String] = [
             "已载入：\(s.fileName)",
-            "账号 UID：\(s.uid) · 格式：\(s.useRijNew ? "新版 .data.new" : "旧版 .data")",
+            "账号 UID：\(s.displayUID) · 格式：\(s.useRijNew ? "新版 .data.new" : "旧版 .data")",
             "角色 \(s.heroes.count) · 宠物 \(s.pets.count) · 材料 \(s.materials.count) · 蓝图 \(s.blueprints.count) · 武器 \(s.weaponUsedTimes.count)",
         ]
         if s.battlePass.loaded, let sid = s.battlePass.latestSeason {
@@ -580,7 +580,7 @@ public final class EditorViewModel: ObservableObject {
                     date: Date(),
                     sourceFileName: s.fileName,
                     exportedFileName: output.suggestedFileName,
-                    uid: s.uid,
+                    uid: s.displayUID,
                     items: timelineSummary
                 )
                 exportHistory.insert(rec, at: 0)

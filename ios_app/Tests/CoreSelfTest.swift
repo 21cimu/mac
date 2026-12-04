@@ -225,6 +225,101 @@ struct CoreSelfTest {
             expect(try zr.read("1.zip") == payload, "ZIP64 0x0001 extra field read")
         }
 
+        // Verify Apple Sign-In PrefixUID detection + shard/plist read/write
+        do {
+            let appleSub = "000343.05acf86c56c9455481092876f9c401cc.0935"
+            let chilly = "237179575"
+            let aGame: [String: Any] = [
+                "gems": 1000,
+                "heroUnlock": ["Knight": true, "Ranger": false],
+                "heroLevel": ["Knight": 1, "Ranger": 0],
+                "heroSkill": ["Knight": 0, "Ranger": 0],
+                "heroSkillUnlock": [
+                    "Knight": [["Key": 0, "Value": true], ["Key": 1, "Value": false]],
+                    "Ranger": [["Key": 0, "Value": false], ["Key": 1, "Value": false]],
+                ],
+                "skinLock": [
+                    "Knight": [["Key": 0, "Value": 1]],
+                    "Ranger": [["Key": 0, "Value": 0]],
+                ],
+                "petUnlock": ["Cat": true],
+                "roomObjectLevel": ["Safe": 0],
+            ]
+            let aItem: [String: Any] = [
+                "materials": ["material_iron": 55],
+                "seeds": [:],
+                "blueprints": [:],
+                "itemUnlock": [],
+                "plants": [],
+            ]
+            let aPlist: [String: Any] = [
+                "last_chilly_uid": chilly,
+                "last_account_id": chilly,
+                "cloudSaveId": "IOS_\(chilly)",
+                "OpenRijTest_\(appleSub)": 1,
+                "SdkUserCacheV2#1": "{\"Id\":\(chilly),\"Apple\":{\"sub\":\"\(appleSub)\"},\"NativeUserInfo\":{\"type\":\"Apple\",\"id\":\"\(appleSub)\"}}",
+                "AccountSaveSettingsIds": "{\"\(appleSub)\":\"\(chilly)\"}",
+                "\(appleSub)_c0_unlock": "True",
+                "\(appleSub)_c1_unlock": "False",
+                "\(appleSub)_gems": 1000,
+            ]
+            let az1 = ZipWriter()
+            try az1.add(name: "game.data", data: try SaveCrypto.encryptGameData(aGame))
+            try az1.add(name: "item_data_\(appleSub)_.data.new", data: try SaveCrypto.encryptShard(aItem, filename: "item_data_\(appleSub)_.data.new"))
+            let az1Data = az1.finalize()
+            let az2 = ZipWriter()
+            let aPlData = try PropertyListSerialization.data(fromPropertyList: aPlist, format: .binary, options: 0)
+            try az2.add(name: "Preferences/com.ChillyRoom.DungeonShooter.plist", data: aPlData)
+            let az2Data = az2.finalize()
+            let aManifest: [String: Any] = [
+                "fileCount": 3,
+                "files": [
+                    ["path": "Documents/game.data", "size": 1],
+                    ["path": "Documents/item_data_\(appleSub)_.data.new", "size": 1],
+                    ["path": "Library/Preferences/com.ChillyRoom.DungeonShooter.plist", "size": aPlData.count],
+                ],
+                "innerArchives": [
+                    ["name": "1.zip", "root": "Documents", "size": az1Data.count, "sha256": ""],
+                    ["name": "2.zip", "root": "Library", "size": az2Data.count, "sha256": ""],
+                ],
+            ]
+            let aOuter = ZipWriter()
+            try aOuter.add(name: "manifest.json", data: try JSONSerialization.data(withJSONObject: aManifest))
+            try aOuter.add(name: "1.zip", data: az1Data, compress: false)
+            try aOuter.add(name: "2.zip", data: az2Data, compress: false)
+            let aLoaded = try GameSaveEngine.load(archiveData: aOuter.finalize(), fileName: "apple.gamesave")
+            expect(aLoaded.uid == appleSub, "Apple prefixUID detected")
+            expect(aLoaded.chillyUid == chilly, "Apple chillyUid detected")
+            expect(aLoaded.isAppleLogin == true, "isAppleLogin == true")
+            expect(aLoaded.displayUID == "\(chilly) (Apple)", "displayUID formatted")
+            expect(aLoaded.materials["material_iron"] == 55, "Apple item_data loaded")
+            var aMats = aLoaded.materials
+            aMats["material_iron"] = 888
+            var aHeroes = aLoaded.heroes
+            if let rIdx = aHeroes.firstIndex(where: { $0.id == "Ranger" }) {
+                aHeroes[rIdx].unlocked = true
+            }
+            let aOut = try GameSaveEngine.apply(
+                session: aLoaded,
+                presets: PresetToggles(),
+                gems: 2026,
+                editedHeroes: aHeroes,
+                editedPets: aLoaded.pets,
+                editedMaterials: aMats,
+                editedSeeds: aLoaded.seeds,
+                editedBlueprints: aLoaded.blueprints,
+                editedItemUnlock: aLoaded.itemUnlock,
+                editedPlants: aLoaded.plants,
+                editedRoomLevels: aLoaded.roomLevels,
+                editedWeaponUsed: aLoaded.weaponUsedTimes
+            )
+            let aRe = try GameSaveEngine.load(archiveData: aOut.data, fileName: aOut.suggestedFileName)
+            expect(aRe.uid == appleSub, "Apple prefixUID preserved after export")
+            expect(aRe.materials["material_iron"] == 888, "Apple item_data updated")
+            expect((aRe.plistDict["\(appleSub)_c1_unlock"] as? String) == "True", "Apple plist key written with Apple prefix")
+            expect(SaveCrypto.intValue(aRe.plistDict["\(appleSub)_gems"]) == 2026, "Apple plist gems updated")
+        }
+
         print("ALL SWIFT CORE TESTS PASSED!")
     }
 }
