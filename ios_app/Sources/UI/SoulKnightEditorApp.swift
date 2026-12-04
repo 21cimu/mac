@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 @main
 public struct SoulKnightEditorApp: App {
@@ -47,6 +46,7 @@ public struct SoulKnightEditorApp: App {
                                 .controlSize(.large)
                             Text(vm.busyMessage.isEmpty ? "处理中…" : vm.busyMessage)
                                 .font(.subheadline.weight(.medium))
+                                .multilineTextAlignment(.center)
                         }
                         .padding(.horizontal, 28)
                         .padding(.vertical, 22)
@@ -55,34 +55,35 @@ public struct SoulKnightEditorApp: App {
                     .transition(.opacity)
                 }
             }
-            .fileImporter(
-                isPresented: $showImporter,
-                allowedContentTypes: [.gamesave, .zip, .data],
-                allowsMultipleSelection: false
-            ) { result in
-                switch result {
-                case .success(let urls):
-                    if let first = urls.first {
-                        vm.loadFromURL(first)
+            .sheet(isPresented: $showImporter) {
+                DocumentOpenPicker(
+                    onPick: { url in
+                        showImporter = false
+                        vm.loadFromURL(url)
+                    },
+                    onCancel: {
+                        showImporter = false
                     }
-                case .failure(let err):
-                    vm.presentError("无法选择文件", err.localizedDescription)
+                )
+                .ignoresSafeArea()
+            }
+            .sheet(isPresented: $vm.showExporter) {
+                if let url = vm.exportFileURL {
+                    DocumentExportPicker(fileURL: url) { savedURL in
+                        vm.showExporter = false
+                        if let saved = savedURL {
+                            vm.presentInfo(
+                                "导出成功",
+                                "已保存至：\(saved.lastPathComponent)\n（同时已在「我的 iPhone → 元气改档」留存副本）\n\n可直接回到元气骑士，用存档工具导入该 .gamesave 包（建议先断网进游戏核对）。"
+                            )
+                        }
+                    }
+                    .ignoresSafeArea()
                 }
             }
-            .fileExporter(
-                isPresented: $vm.showExporter,
-                document: vm.exportDocument,
-                contentType: .gamesave,
-                defaultFilename: vm.exportFileName
-            ) { result in
-                switch result {
-                case .success(let savedURL):
-                    vm.presentInfo(
-                        "导出成功",
-                        "已保存至：\(savedURL.lastPathComponent)\n\n可直接回到元气骑士，用存档工具导入该 .gamesave 包（建议先断网进游戏核对）。"
-                    )
-                case .failure(let err):
-                    vm.presentError("保存失败", err.localizedDescription)
+            .sheet(isPresented: $vm.showShareSheet) {
+                if let url = vm.exportFileURL {
+                    ShareSheet(items: [url])
                 }
             }
             .alert(vm.alertTitle, isPresented: $vm.showAlert) {

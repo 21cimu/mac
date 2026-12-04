@@ -50,15 +50,35 @@ public final class EditorViewModel: ObservableObject {
     @Published public var alertMessage: String = ""
     @Published public var showAlert: Bool = false
 
-    @Published public var exportDocument: GameSaveExportDocument?
+    @Published public var exportFileURL: URL?
     @Published public var exportFileName: String = ""
     @Published public var showExporter: Bool = false
+    @Published public var showShareSheet: Bool = false
+    @Published public var localFiles: [URL] = []
 
-    public init() {}
+    public init() {
+        refreshLocalFiles()
+    }
+
+    public func refreshLocalFiles() {
+        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let items = (try? FileManager.default.contentsOfDirectory(
+            at: docs,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        )) ?? []
+        localFiles = items
+            .filter { $0.pathExtension.lowercased() == "gamesave" }
+            .sorted { a, b in
+                let da = (try? a.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let db = (try? b.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                return da > db
+            }
+    }
 
     public func loadFromURL(_ url: URL) {
         isBusy = true
-        busyMessage = "正在解包并解密存档…"
+        busyMessage = "正在解包并解密 \(url.lastPathComponent)…"
         Task {
             let scoped = url.startAccessingSecurityScopedResource()
             defer {
@@ -71,9 +91,10 @@ public final class EditorViewModel: ObservableObject {
                     try GameSaveEngine.load(archiveData: data, fileName: fileName)
                 }.value
                 applyLoadedSession(loaded)
+                refreshLocalFiles()
                 hapticSuccess()
             } catch {
-                presentError("载入失败", error.localizedDescription)
+                presentError("载入失败", "\(url.lastPathComponent)\n\n\(error.localizedDescription)")
             }
             isBusy = false
             busyMessage = ""
@@ -219,14 +240,15 @@ public final class EditorViewModel: ObservableObject {
                     )
                 }.value
 
-                // 顺手保存一份到 App 的 Documents 目录，方便「文件」App 直接看到
-                if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-                    let localCopy = docs.appendingPathComponent(output.suggestedFileName)
-                    try? output.data.write(to: localCopy, options: .atomic)
-                }
+                // 写入 App Documents 目录（方便「文件」App 直接看到与导出）
+                let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+                    ?? FileManager.default.temporaryDirectory
+                let destURL = docs.appendingPathComponent(output.suggestedFileName)
+                try output.data.write(to: destURL, options: .atomic)
+                refreshLocalFiles()
 
                 logs.append(contentsOf: ["", "--- 导出完成 ---"] + output.logLines)
-                exportDocument = GameSaveExportDocument(data: output.data)
+                exportFileURL = destURL
                 exportFileName = output.suggestedFileName
                 showExporter = true
                 hapticSuccess()

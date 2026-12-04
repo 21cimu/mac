@@ -34,6 +34,7 @@ targets:
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - com.cimu.gamesave
+              - public.item
               - public.data
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: com.cimu.gamesave

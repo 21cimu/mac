@@ -11,6 +11,9 @@ public struct WorkspaceView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         headerCard
+                        if !vm.localFiles.isEmpty {
+                            localFilesCard
+                        }
                         if let s = vm.session {
                             metricsGrid(s)
                             presetsCard(s)
@@ -265,9 +268,66 @@ public struct WorkspaceView: View {
             .buttonStyle(LiquidGlassButtonStyle(prominent: true, tint: GlassPalette.accent))
             .disabled(count == 0 || vm.isBusy)
             .opacity(count == 0 ? 0.55 : 1)
+
+            if vm.exportFileURL != nil {
+                Button {
+                    vm.showShareSheet = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "paperplane.fill")
+                        Text("分享最近导出的 \(vm.exportFileName)")
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LiquidGlassButtonStyle(prominent: false))
+            }
         }
         .padding(18)
         .liquidGlassCard(cornerRadius: 24, tint: GlassPalette.accentBright)
+    }
+
+    private var localFilesCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("本机目录存档（我的 iPhone → 元气改档）", systemImage: "folder.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GlassPalette.accent)
+                Spacer()
+                Button {
+                    vm.refreshLocalFiles()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.caption)
+                }
+            }
+            ForEach(vm.localFiles.prefix(6), id: \.self) { url in
+                Button {
+                    vm.loadFromURL(url)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "archivebox.fill")
+                            .foregroundStyle(GlassPalette.accent)
+                        Text(url.lastPathComponent)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        Text("载入")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(GlassPalette.accent)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.04)))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(16)
+        .liquidGlassCard(cornerRadius: 20)
     }
 
     private var emptyGuideCard: some View {
