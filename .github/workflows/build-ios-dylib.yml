@@ -1,0 +1,44 @@
+name: Build iOS GameSaveHideHelper dylib
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios_helper/**'
+      - '.github/workflows/build-ios-dylib.yml'
+
+jobs:
+  build-dylib:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile GameSaveHideHelper.dylib (arm64)
+        run: |
+          mkdir -p out
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -arch arm64 \
+            -isysroot "$SDK" \
+            -miphoneos-version-min=13.0 \
+            -fobjc-arc \
+            -O2 \
+            -Wall -Wextra \
+            -dynamiclib \
+            -install_name "@executable_path/Frameworks/GameSaveHideHelper.dylib" \
+            -framework UIKit \
+            -framework Foundation \
+            ios_helper/GameSaveHideHelper.m \
+            -o out/GameSaveHideHelper.dylib
+
+          codesign --force --sign - out/GameSaveHideHelper.dylib
+          file out/GameSaveHideHelper.dylib
+          lipo -info out/GameSaveHideHelper.dylib
+          otool -L out/GameSaveHideHelper.dylib
+
+      - name: Upload GameSaveHideHelper.dylib artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GameSaveHideHelper-dylib
+          path: out/GameSaveHideHelper.dylib
+          if-no-files-found: error
