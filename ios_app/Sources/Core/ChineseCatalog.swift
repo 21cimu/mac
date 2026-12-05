@@ -11,6 +11,7 @@ public final class ChineseCatalog {
     public let bosses: [String: String]
     public let skins: [String: [String: String]]
     public let skills: [String: [String: String]]
+    public let skillRatings: [String: [String: String]]
 
     private let heroByLower: [String: (key: String, zh: String)]
 
@@ -53,6 +54,7 @@ public final class ChineseCatalog {
         self.bosses = raw["bosses"] as? [String: String] ?? [:]
         self.skins = raw["skins"] as? [String: [String: String]] ?? [:]
         self.skills = raw["skills"] as? [String: [String: String]] ?? [:]
+        self.skillRatings = raw["skill_ratings"] as? [String: [String: String]] ?? [:]
 
         var lower: [String: (String, String)] = [:]
         for (k, v) in self.heroes {
@@ -83,6 +85,14 @@ public final class ChineseCatalog {
             return name
         }
         return "技能 \(index + 1)"
+    }
+
+    public func skillRating(hero: String, index: Int) -> String? {
+        let map = skillRatings[hero] ?? heroByLower[hero.lowercased()].flatMap { skillRatings[$0.key] }
+        if let rating = map?[String(index)], !rating.isEmpty {
+            return rating
+        }
+        return nil
     }
 
     public func plantCatalog() -> [(key: String, name: String)] {

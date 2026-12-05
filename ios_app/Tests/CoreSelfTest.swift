@@ -43,6 +43,16 @@ struct CoreSelfTest {
         expect(cat.entityName("weapon_001") == "P250手枪", "weapon_001")
         expect(cat.petName("Cat") == "阿凉", "petName Cat")
         expect(cat.petName("FishChipKing") == "鱼干之王", "petName FishChipKing")
+        expect(cat.skinName(hero: "Knight", index: 38) == "一车面包骑士", "8.8.0 skin Knight #38")
+        expect(cat.skinName(hero: "CostumePrince", index: 16) == "俺的皮套王子", "8.7.0 skin CostumePrince #16")
+        expect(cat.skinName(hero: "Mage", index: 33) == "拉长石", "8.8.0 skin Mage #33")
+        expect(cat.skinName(hero: "Mage", index: 34) == "法甜车", "8.8.0 skin Mage #34")
+        expect(cat.skins.values.reduce(0) { $0 + $1.count } == 802, "total 8.8.0 skins == 802")
+        expect(cat.skillRatings.values.reduce(0) { $0 + $1.count } == 105, "total 8.8.0 skill ratings == 105")
+        expect(cat.skillRating(hero: "Warliege", index: 2) == "EX", "Warliege skill 3 rating EX")
+        expect(cat.skillRating(hero: "CostumePrince", index: 2) == "S+", "CostumePrince skill 3 rating S+")
+        expect(cat.skillRating(hero: "Knight", index: 0) == "B", "Knight skill 1 rating B")
+        expect(cat.skillRating(hero: "Knight", index: 1) == "D+", "Knight skill 2 rating D+")
 
         // 3. End-to-end .gamesave load -> per-skill toggle + Battle Pass unlock + material edit -> export & verify
         let uid = "88990011"

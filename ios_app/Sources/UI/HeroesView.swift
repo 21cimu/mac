@@ -180,6 +180,7 @@ public struct HeroDetailView: View {
                                 let sk = vm.heroes[heroIndex].skills[sIdx]
                                 let isDefaultFirst = (sk.key == 0)
                                 let sname = cat.skillName(hero: hero.name, index: sk.key)
+                                let rating = cat.skillRating(hero: hero.name, index: sk.key)
                                 let title = sname.hasPrefix("技能 ") ? sname : "\(sk.key + 1)技能 · \(sname)"
                                 if sIdx > 0 { Divider().opacity(0.3) }
                                 Toggle(isOn: Binding(
@@ -191,9 +192,12 @@ public struct HeroDetailView: View {
                                         vm.setHeroSkill(heroIndex: heroIndex, skillArrayIndex: sIdx, unlocked: newVal)
                                     }
                                 )) {
-                                    HStack(spacing: 8) {
+                                    HStack(spacing: 6) {
                                         Text(title)
                                             .font(.subheadline)
+                                        if let rating {
+                                            SkillRatingBadge(rating: rating)
+                                        }
                                         if isDefaultFirst && hero.unlocked {
                                             GlassBadge("默认自带", tint: GlassPalette.okGreen)
                                         }
@@ -278,6 +282,45 @@ public struct HeroDetailView: View {
         }
         .navigationTitle(cat.heroName(hero.name))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+public struct SkillRatingBadge: View {
+    public let rating: String
+
+    public init(rating: String) {
+        self.rating = rating
+    }
+
+    private var tint: Color {
+        if rating == "EX" {
+            return Color(red: 1.00, green: 0.08, blue: 0.58)
+        }
+        switch rating.first {
+        case "S": return Color(red: 0.88, green: 0.64, blue: 0.05)
+        case "A": return Color(red: 0.60, green: 0.28, blue: 0.78)
+        case "B": return Color(red: 0.18, green: 0.54, blue: 0.78)
+        case "C": return Color(red: 0.26, green: 0.64, blue: 0.30)
+        case "D": return Color(red: 0.90, green: 0.20, blue: 0.20)
+        default:  return .secondary
+        }
+    }
+
+    public var body: some View {
+        Text(rating)
+            .font(.system(size: 11, weight: .heavy, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
+            .background(
+                Capsule()
+                    .fill(tint.gradient)
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.6)
+            )
     }
 }
 
