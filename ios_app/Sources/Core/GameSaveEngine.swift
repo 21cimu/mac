@@ -239,9 +239,12 @@ public enum GameSaveEngine {
             cacheFileCount += 1
         }
         if outer.contains("3.zip"), let inner3 = try? ZipReader(data: try outer.read("3.zip")) {
-            for e in inner3.entries {
-                cacheBytes += Int64(e.compressedSize)
-                cacheFileCount += 1
+            for e in inner3.entries where !e.name.hasSuffix("/") {
+                let isCleanable = e.name.hasPrefix("Cache/") || e.name.hasSuffix(".mp4") || e.name.hasSuffix(".tmp") || e.uncompressedSize >= 4096
+                if isCleanable {
+                    cacheBytes += Int64(e.compressedSize)
+                    cacheFileCount += 1
+                }
             }
         }
 
@@ -768,13 +771,10 @@ public enum GameSaveEngine {
         }
 
         var newInner: [String: Data] = [:]
-        var changedSizes: [String: Int] = [:]
-        var droppedManifestPaths = Set<String>()
 
         if !replace1.isEmpty {
             newInner["1.zip"] = try rewriteInnerZip(try outer.read("1.zip"), replacements: replace1)
             for (rel, bytes) in replace1 {
-                changedSizes["Documents/\(rel)"] = bytes.count
                 log.append("  写入 1.zip:\(rel)（\(bytes.count) B）")
             }
         }
@@ -785,13 +785,11 @@ public enum GameSaveEngine {
                 let r2 = try ZipReader(data: raw2)
                 for e in r2.entries where e.name.hasPrefix("Caches/") {
                     drop2.insert(e.name)
-                    droppedManifestPaths.insert("Library/\(e.name)")
                 }
             }
             if !replace2.isEmpty || !drop2.isEmpty {
                 newInner["2.zip"] = try rewriteInnerZip(raw2, replacements: replace2, drop: drop2)
                 for (rel, bytes) in replace2 {
-                    changedSizes["Library/\(rel)"] = bytes.count
                     log.append("  写入 2.zip:\(rel)（\(bytes.count) B）")
                 }
                 if !drop2.isEmpty {
@@ -804,14 +802,14 @@ public enum GameSaveEngine {
             let r3 = try ZipReader(data: raw3)
             if !r3.entries.isEmpty {
                 // 游戏存档工具_2.0 校验每个内层 zip 必须满足 1 <= number_entry <= 100000，
-                // 0 个文件会触发「存档文件数量异常」，因此保留最小 1 个极小文件（或占位空文件）。
+                // 0 个文件会触发「存档文件数量异常」，因此保留最小 1 个极小非广告文件（或占位空文件）。
                 var keepNames = Set<String>()
                 let smallClean = r3.entries.filter {
-                    !$0.name.hasPrefix("Cache/") && !$0.name.hasSuffix(".mp4") && !$0.name.hasSuffix(".tmp") && $0.uncompressedSize < 4096
+                    !$0.name.hasSuffix("/") && !$0.name.hasPrefix("Cache/") && !$0.name.hasSuffix(".mp4") && !$0.name.hasSuffix(".tmp") && $0.uncompressedSize < 4096
                 }
                 if let first = smallClean.first {
                     keepNames.insert(first.name)
-                } else if let smallest = r3.entries.min(by: { $0.uncompressedSize < $1.uncompressedSize }),
+                } else if let smallest = r3.entries.filter({ !$0.name.hasSuffix("/") }).min(by: { $0.uncompressedSize < $1.uncompressedSize }),
                           smallest.uncompressedSize < 4096 {
                     keepNames.insert(smallest.name)
                 }
@@ -822,13 +820,11 @@ public enum GameSaveEngine {
                     if keepNames.contains(e.name) {
                         try w3.add(name: e.name, data: try r3.read(e), compress: e.compressionMethod != 0, template: e)
                     } else {
-                        droppedManifestPaths.insert("tmp/\(e.name)")
                         dropped3 += 1
                     }
                 }
                 if keepNames.isEmpty {
                     try w3.add(name: ".keep", data: Data(), compress: false, template: nil)
-                    changedSizes["tmp/.keep"] = 0
                 }
                 if dropped3 > 0 {
                     newInner["3.zip"] = w3.finalize()
@@ -837,43 +833,57 @@ public enum GameSaveEngine {
             }
         }
 
-        // Update manifest.files & rootStatistics
-        var filesList = (manifest["files"] as? [[String: Any]]) ?? []
-        if !droppedManifestPaths.isEmpty {
-            filesList.removeAll { entry in
-                guard let path = entry["path"] as? String else { return false }
-                if droppedManifestPaths.contains(path) { return true }
-                if slimAdCaches && (path.hasPrefix("Library/Caches/") || path.hasPrefix("tmp/")) {
-                    return true
-                }
-                return false
-            }
-        }
-        var seen = Set<String>()
-        for i in filesList.indices {
-            if let path = filesList[i]["path"] as? String {
-                seen.insert(path)
-                if let sz = changedSizes[path] {
-                    filesList[i]["size"] = sz
-                }
-            }
-        }
-        for (path, sz) in changedSizes where !seen.contains(path) {
-            filesList.append(["path": path, "size": sz])
-            seen.insert(path)
-        }
-        manifest["files"] = filesList
-
+        // Rebuild manifest.files, rootStatistics, fileCount, totalBytes & innerArchives
+        // DIRECTLY from the actual final inner zip central directories so manifest and zip
+        // entry counts can NEVER drift out of sync (prevents「存档文件数量不一致」).
+        var rebuiltFiles: [[String: Any]] = []
         var totalBytes = 0
         var rootStat: [String: (count: Int, bytes: Int)] = [:]
-        for entry in filesList {
-            let path = (entry["path"] as? String) ?? ""
-            let sz = SaveCrypto.intValue(entry["size"]) ?? 0
-            totalBytes += sz
-            let top = path.split(separator: "/", maxSplits: 1).first.map(String.init) ?? ""
-            let prev = rootStat[top] ?? (0, 0)
-            rootStat[top] = (prev.count + 1, prev.bytes + sz)
+        let defaultRootMap: [String: String] = ["1.zip": "Documents", "2.zip": "Library", "3.zip": "tmp"]
+
+        if var archives = manifest["innerArchives"] as? [[String: Any]] {
+            for i in archives.indices {
+                guard let name = archives[i]["name"] as? String else { continue }
+                let root = (archives[i]["root"] as? String) ?? defaultRootMap[name] ?? ""
+                let blob = try newInner[name] ?? outer.read(name)
+                archives[i]["size"] = blob.count
+                archives[i]["sha256"] = sha256Hex(blob)
+                let zr = try ZipReader(data: blob)
+                var cnt = 0
+                var bytes = 0
+                for e in zr.entries where !e.name.hasSuffix("/") {
+                    let sz = Int(e.uncompressedSize)
+                    let fullPath = root.isEmpty ? e.name : "\(root)/\(e.name)"
+                    rebuiltFiles.append(["path": fullPath, "size": sz])
+                    cnt += 1
+                    bytes += sz
+                }
+                rootStat[root] = (cnt, bytes)
+                totalBytes += bytes
+            }
+            manifest["innerArchives"] = archives
+        } else {
+            // Fallback if innerArchives array is absent
+            for (name, root) in [("1.zip", "Documents"), ("2.zip", "Library"), ("3.zip", "tmp")] where outer.contains(name) {
+                let blob = try newInner[name] ?? outer.read(name)
+                let zr = try ZipReader(data: blob)
+                var cnt = 0
+                var bytes = 0
+                for e in zr.entries where !e.name.hasSuffix("/") {
+                    let sz = Int(e.uncompressedSize)
+                    rebuiltFiles.append(["path": "\(root)/\(e.name)", "size": sz])
+                    cnt += 1
+                    bytes += sz
+                }
+                rootStat[root] = (cnt, bytes)
+                totalBytes += bytes
+            }
         }
+
+        manifest["files"] = rebuiltFiles
+        manifest["totalBytes"] = totalBytes
+        manifest["fileCount"] = rebuiltFiles.count
+
         if var rs = manifest["rootStatistics"] as? [String: [String: Any]] {
             for top in rs.keys {
                 let s = rootStat[top] ?? (0, 0)
@@ -881,19 +891,6 @@ public enum GameSaveEngine {
                 rs[top]?["totalBytes"] = s.bytes
             }
             manifest["rootStatistics"] = rs
-        }
-        manifest["totalBytes"] = totalBytes
-        manifest["fileCount"] = filesList.count
-
-        // Update innerArchives sha256 + size
-        if var archives = manifest["innerArchives"] as? [[String: Any]] {
-            for i in archives.indices {
-                if let name = archives[i]["name"] as? String, let blob = newInner[name] {
-                    archives[i]["size"] = blob.count
-                    archives[i]["sha256"] = sha256Hex(blob)
-                }
-            }
-            manifest["innerArchives"] = archives
         }
 
         let iso = ISO8601DateFormatter()

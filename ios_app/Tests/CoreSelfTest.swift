@@ -120,23 +120,28 @@ struct CoreSelfTest {
 
         let w3 = ZipWriter()
         let fakeAd2 = Data(repeating: 0xBB, count: 4096)
+        let tinyTmpPlist = Data(repeating: 0x55, count: 160)
         try w3.add(name: "Cache/com.kuaishou.KSCUShortMedia/media/ad.mp4", data: fakeAd2, compress: false)
+        try w3.add(name: "kMTS7Rae9cqVU_002.plist", data: tinyTmpPlist, compress: false)
         let z3Data = w3.finalize()
 
         let manifestObj: [String: Any] = [
             "files": [
                 ["path": "Documents/game.data", "size": gBytes.count],
                 ["path": "Documents/item_data_\(uid)_.data.new", "size": itBytes.count],
+                ["path": "Documents/item_data.data.new", "size": itBytes.count],
                 ["path": "Documents/bp_data_\(uid)_.data.new", "size": bpBytes.count],
+                ["path": "Documents/bp_data.data.new", "size": bpBytes.count],
                 ["path": "Documents/statistic_\(uid)_.data.new", "size": stBytes.count],
                 ["path": "Library/Preferences/com.ChillyRoom.DungeonShooter.plist", "size": plBytes.count],
                 ["path": "Library/Caches/csj_rewardfullCaches/CN/ad.mp4", "size": fakeAd1.count],
                 ["path": "tmp/Cache/com.kuaishou.KSCUShortMedia/media/ad.mp4", "size": fakeAd2.count],
+                ["path": "tmp/kMTS7Rae9cqVU_002.plist", "size": tinyTmpPlist.count],
             ],
             "innerArchives": [
-                ["name": "1.zip", "size": z1Data.count, "sha256": ""],
-                ["name": "2.zip", "size": z2Data.count, "sha256": ""],
-                ["name": "3.zip", "size": z3Data.count, "sha256": ""],
+                ["name": "1.zip", "root": "Documents", "size": z1Data.count, "sha256": ""],
+                ["name": "2.zip", "root": "Library", "size": z2Data.count, "sha256": ""],
+                ["name": "3.zip", "root": "tmp", "size": z3Data.count, "sha256": ""],
             ],
             "rootStatistics": ["Documents": [:], "Library": [:], "tmp": [:]],
         ]
@@ -194,10 +199,22 @@ struct CoreSelfTest {
         expect(SaveCrypto.intValue(reloaded.plistDict["\(uid)_c_Knight_skill_1_unlock"]) == 0, "plist skill 1 = 0")
         expect(SaveCrypto.intValue(reloaded.plistDict["\(uid)_c_Knight_skill_2_unlock"]) == 1, "plist skill 2 = 1")
 
-        // Verify manifest SHA-256 matches 1.zip and 2.zip
+        // Verify manifest SHA-256 AND exact fileCount / rootStatistics match inner zips (prevents 存档文件数量不一致)
         let outOuter = try ZipReader(data: out.data)
         let outManifest = try JSONSerialization.jsonObject(with: try outOuter.read("manifest.json")) as! [String: Any]
         let archives = outManifest["innerArchives"] as! [[String: Any]]
+        let outZ1 = try ZipReader(data: try outOuter.read("1.zip"))
+        let outZ2 = try ZipReader(data: try outOuter.read("2.zip"))
+        let outZ3 = try ZipReader(data: try outOuter.read("3.zip"))
+        let outFiles = outManifest["files"] as! [[String: Any]]
+        let expectedTotalCount = outZ1.entries.count + outZ2.entries.count + outZ3.entries.count
+        expect(SaveCrypto.intValue(outManifest["fileCount"]) == expectedTotalCount, "manifest.fileCount == exact sum of 1.zip+2.zip+3.zip")
+        expect(outFiles.count == expectedTotalCount, "manifest.files.count == exact sum of 1.zip+2.zip+3.zip")
+        let rs = outManifest["rootStatistics"] as! [String: [String: Any]]
+        expect(SaveCrypto.intValue(rs["Documents"]?["fileCount"]) == outZ1.entries.count, "rootStatistics.Documents.fileCount matches 1.zip")
+        expect(SaveCrypto.intValue(rs["Library"]?["fileCount"]) == outZ2.entries.count, "rootStatistics.Library.fileCount matches 2.zip")
+        expect(SaveCrypto.intValue(rs["tmp"]?["fileCount"]) == outZ3.entries.count && outZ3.entries.count == 1, "rootStatistics.tmp.fileCount == 1 matching kept 3.zip entry")
+        expect(outFiles.contains { ($0["path"] as? String) == "tmp/kMTS7Rae9cqVU_002.plist" }, "kept 3.zip file present in manifest.files")
         for item in archives {
             let name = item["name"] as! String
             let expectedHex = item["sha256"] as! String
