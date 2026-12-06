@@ -125,25 +125,27 @@ struct CoreSelfTest {
         try w3.add(name: "kMTS7Rae9cqVU_002.plist", data: tinyTmpPlist, compress: false)
         let z3Data = w3.finalize()
 
+        let manifestFiles: [[String: Any]] = [
+            ["path": "Documents/game.data", "size": gBytes.count],
+            ["path": "Documents/item_data_\(uid)_.data.new", "size": itBytes.count],
+            ["path": "Documents/item_data.data.new", "size": itBytes.count],
+            ["path": "Documents/bp_data_\(uid)_.data.new", "size": bpBytes.count],
+            ["path": "Documents/bp_data.data.new", "size": bpBytes.count],
+            ["path": "Documents/statistic_\(uid)_.data.new", "size": stBytes.count],
+            ["path": "Library/Preferences/com.ChillyRoom.DungeonShooter.plist", "size": plBytes.count],
+            ["path": "Library/Caches/csj_rewardfullCaches/CN/ad.mp4", "size": fakeAd1.count],
+            ["path": "tmp/Cache/com.kuaishou.KSCUShortMedia/media/ad.mp4", "size": fakeAd2.count],
+            ["path": "tmp/kMTS7Rae9cqVU_002.plist", "size": tinyTmpPlist.count],
+        ]
+        let manifestArchives: [[String: Any]] = [
+            ["name": "1.zip", "root": "Documents", "size": z1Data.count, "sha256": ""],
+            ["name": "2.zip", "root": "Library", "size": z2Data.count, "sha256": ""],
+            ["name": "3.zip", "root": "tmp", "size": z3Data.count, "sha256": ""],
+        ]
         let manifestObj: [String: Any] = [
-            "files": [
-                ["path": "Documents/game.data", "size": gBytes.count],
-                ["path": "Documents/item_data_\(uid)_.data.new", "size": itBytes.count],
-                ["path": "Documents/item_data.data.new", "size": itBytes.count],
-                ["path": "Documents/bp_data_\(uid)_.data.new", "size": bpBytes.count],
-                ["path": "Documents/bp_data.data.new", "size": bpBytes.count],
-                ["path": "Documents/statistic_\(uid)_.data.new", "size": stBytes.count],
-                ["path": "Library/Preferences/com.ChillyRoom.DungeonShooter.plist", "size": plBytes.count],
-                ["path": "Library/Caches/csj_rewardfullCaches/CN/ad.mp4", "size": fakeAd1.count],
-                ["path": "tmp/Cache/com.kuaishou.KSCUShortMedia/media/ad.mp4", "size": fakeAd2.count],
-                ["path": "tmp/kMTS7Rae9cqVU_002.plist", "size": tinyTmpPlist.count],
-            ],
-            "innerArchives": [
-                ["name": "1.zip", "root": "Documents", "size": z1Data.count, "sha256": ""],
-                ["name": "2.zip", "root": "Library", "size": z2Data.count, "sha256": ""],
-                ["name": "3.zip", "root": "tmp", "size": z3Data.count, "sha256": ""],
-            ],
-            "rootStatistics": ["Documents": [:], "Library": [:], "tmp": [:]],
+            "files": manifestFiles,
+            "innerArchives": manifestArchives,
+            "rootStatistics": ["Documents": [String: Any](), "Library": [String: Any](), "tmp": [String: Any]()],
         ]
         let mBytes = try JSONSerialization.data(withJSONObject: manifestObj)
         let wOuter = ZipWriter()
