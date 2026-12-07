@@ -59,12 +59,13 @@ jobs:
       - name: Sync Wiki Offline Assets
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.include_wiki_assets == true }}
         run: |
-          python3 -m pip install --quiet pillow
-          FLAGS="--workers 6"
+          python3 -m venv /tmp/wiki_venv
+          /tmp/wiki_venv/bin/pip install --quiet pillow
+          FLAGS="--workers 8"
           if [ "${{ inputs.refresh_manifest }}" = "true" ]; then
             FLAGS="$FLAGS --refresh-manifest"
           fi
-          python3 -u scripts/sync_wiki_assets.py $FLAGS
+          /tmp/wiki_venv/bin/python -u scripts/sync_wiki_assets.py $FLAGS
 
       - name: Install xcodegen and generate Xcode project
         run: |
