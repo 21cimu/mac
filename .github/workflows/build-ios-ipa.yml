@@ -48,7 +48,7 @@ jobs:
           /tmp/core_selftest ios_app/Resources/strings.json
 
       - name: Cache Wiki WebP Assets
-        if: ${{ inputs.include_wiki_assets != false }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.include_wiki_assets == true }}
         uses: actions/cache@v4
         with:
           path: ios_app/Resources/WikiAssets
@@ -57,7 +57,7 @@ jobs:
             wiki-assets-
 
       - name: Sync Wiki Offline Assets
-        if: ${{ inputs.include_wiki_assets != false }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.include_wiki_assets == true }}
         run: |
           python3 -m pip install --quiet pillow
           FLAGS="--workers 6"
@@ -95,7 +95,7 @@ jobs:
           cp -R build_out/SoulKnightEditor.app ipa_stage/Payload/
           file ipa_stage/Payload/SoulKnightEditor.app/SoulKnightEditor
           ls -lh ipa_stage/Payload/SoulKnightEditor.app/strings.json
-          if [ "${{ inputs.include_wiki_assets != false }}" = "true" ]; then
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.include_wiki_assets }}" = "true" ]; then
             test -f ipa_stage/Payload/SoulKnightEditor.app/WikiAssets/meta.json
             cat ipa_stage/Payload/SoulKnightEditor.app/WikiAssets/meta.json
           fi
