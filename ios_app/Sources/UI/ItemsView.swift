@@ -82,10 +82,13 @@ public struct ItemsView: View {
             .navigationTitle("材料 · 种子 · 蓝图")
             .searchable(text: $query, prompt: "筛选名称或键名…")
             .sheet(item: $editingTarget) { item in
+                let match = WikiAssetStore.shared.itemAsset(for: item.key)
                 QuantityEditorSheet(
                     title: item.title,
                     rawKey: item.key,
-                    initialValue: item.currentValue
+                    initialValue: item.currentValue,
+                    iconURL: match?.url,
+                    fallbackSystemImage: item.isSeed ? "leaf.fill" : "cube.fill"
                 ) { newValue in
                     if item.isSeed {
                         vm.seeds[item.key] = newValue
@@ -123,10 +126,20 @@ public struct ItemsView: View {
     private func quantityRow(key: String, value: Int, isSeed: Bool) -> some View {
         let title = ChineseCatalog.shared.entityName(key)
         let encoded = GameSaveEngine.isEncodedQuantity(value)
+        let match = WikiAssetStore.shared.itemAsset(for: key)
         return Button {
             editingTarget = QuantityEditItem(key: key, title: title, isSeed: isSeed, currentValue: value)
         } label: {
             HStack(spacing: 12) {
+                WikiThumbnailView(
+                    url: match?.url,
+                    isPixelArt: match?.isPixelArt ?? true,
+                    fallbackSystemImage: isSeed ? "leaf.fill" : "cube.fill",
+                    fallbackTint: encoded ? GlassPalette.warmAmber : (isSeed ? GlassPalette.okGreen : GlassPalette.accent),
+                    size: 38,
+                    cornerRadius: 10,
+                    badgeSystemImage: match?.badgeIcon
+                )
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
                         .font(.subheadline.weight(.semibold))
@@ -153,13 +166,26 @@ public struct ItemsView: View {
 
     private func blueprintRow(key: String) -> some View {
         let title = ChineseCatalog.shared.entityName(key)
+        let match = WikiAssetStore.shared.itemAsset(for: key)
         let binding = Binding<Bool>(
             get: { vm.blueprints[key] ?? false },
             set: { vm.blueprints[key] = $0 }
         )
         return Toggle(isOn: binding) {
-            Text(title)
-                .font(.subheadline.weight(.medium))
+            HStack(spacing: 10) {
+                WikiThumbnailView(
+                    url: match?.url,
+                    isPixelArt: match?.isPixelArt ?? true,
+                    fallbackSystemImage: "doc.text.fill",
+                    fallbackTint: GlassPalette.accent,
+                    size: 36,
+                    cornerRadius: 10,
+                    badgeSystemImage: match?.badgeIcon,
+                    dimmed: !(vm.blueprints[key] ?? false)
+                )
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+            }
         }
         .tint(GlassPalette.accent)
         .padding(.horizontal, 16)
@@ -173,14 +199,25 @@ public struct QuantityEditorSheet: View {
     let title: String
     let rawKey: String
     let initialValue: Int
+    let iconURL: URL?
+    let fallbackSystemImage: String
     let onSave: (Int) -> Void
 
     @State private var textValue: String = ""
 
-    public init(title: String, rawKey: String, initialValue: Int, onSave: @escaping (Int) -> Void) {
+    public init(
+        title: String,
+        rawKey: String,
+        initialValue: Int,
+        iconURL: URL? = nil,
+        fallbackSystemImage: String = "cube.fill",
+        onSave: @escaping (Int) -> Void
+    ) {
         self.title = title
         self.rawKey = rawKey
         self.initialValue = initialValue
+        self.iconURL = iconURL
+        self.fallbackSystemImage = fallbackSystemImage
         self.onSave = onSave
         _textValue = State(initialValue: String(initialValue))
     }
@@ -190,11 +227,21 @@ public struct QuantityEditorSheet: View {
             ZStack {
                 LiquidGlassCanvas()
                 VStack(spacing: 18) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(title).font(.title3.weight(.bold))
-                        Text("键名：\(rawKey)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        WikiThumbnailView(
+                            url: iconURL,
+                            isPixelArt: true,
+                            fallbackSystemImage: fallbackSystemImage,
+                            fallbackTint: GlassPalette.accent,
+                            size: 50,
+                            cornerRadius: 14
+                        )
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(title).font(.title3.weight(.bold))
+                            Text("键名：\(rawKey)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 

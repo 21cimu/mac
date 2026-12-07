@@ -58,10 +58,19 @@ public struct WeaponsView: View {
                             ForEach(filteredKeys, id: \.self) { key in
                                 let title = ChineseCatalog.shared.entityName(key)
                                 let cur = vm.weaponUsedTimes[key] ?? 0
+                                let iconURL = WikiAssetStore.shared.weaponSpriteURL(weaponKey: key)
                                 Button {
                                     editingWeapon = WeaponEditItem(key: key, title: title, count: cur)
                                 } label: {
-                                    HStack {
+                                    HStack(spacing: 12) {
+                                        WikiThumbnailView(
+                                            url: iconURL,
+                                            isPixelArt: true,
+                                            fallbackSystemImage: "flame.fill",
+                                            fallbackTint: cur >= 8 ? GlassPalette.okGreen : .orange,
+                                            size: 40,
+                                            cornerRadius: 10
+                                        )
                                         Text(title)
                                             .font(.subheadline.weight(.medium))
                                             .foregroundStyle(.primary)
@@ -90,7 +99,9 @@ public struct WeaponsView: View {
                 QuantityEditorSheet(
                     title: item.title,
                     rawKey: item.key,
-                    initialValue: item.count
+                    initialValue: item.count,
+                    iconURL: WikiAssetStore.shared.weaponSpriteURL(weaponKey: item.key),
+                    fallbackSystemImage: "flame.fill"
                 ) { newVal in
                     vm.weaponUsedTimes[item.key] = newVal
                     vm.hapticLight()

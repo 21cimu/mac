@@ -295,16 +295,30 @@ public struct PetsView: View {
                         Spacer()
                     }
                     ForEach(filteredKeys, id: \.self) { key in
+                        let owned = vm.pets[key] ?? false
                         let binding = Binding<Bool>(
                             get: { vm.pets[key] ?? false },
                             set: { vm.pets[key] = $0 }
                         )
-                        Toggle(ChineseCatalog.shared.petName(key), isOn: binding)
-                            .font(.subheadline.weight(.medium))
-                            .tint(GlassPalette.okGreen)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .liquidGlassCard(cornerRadius: 18)
+                        Toggle(isOn: binding) {
+                            HStack(spacing: 12) {
+                                WikiThumbnailView(
+                                    url: WikiAssetStore.shared.petSpriteURL(petKey: key),
+                                    isPixelArt: true,
+                                    fallbackSystemImage: "pawprint.fill",
+                                    fallbackTint: GlassPalette.okGreen,
+                                    size: 40,
+                                    cornerRadius: 11,
+                                    dimmed: !owned
+                                )
+                                Text(ChineseCatalog.shared.petName(key))
+                                    .font(.subheadline.weight(.medium))
+                            }
+                        }
+                        .tint(GlassPalette.okGreen)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .liquidGlassCard(cornerRadius: 18)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -354,7 +368,18 @@ public struct GardenRoomView: View {
 
                         ForEach(vm.plants.indices, id: \.self) { i in
                             VStack(alignment: .leading, spacing: 8) {
-                                HStack {
+                                HStack(spacing: 10) {
+                                    if !vm.plants[i].plantName.isEmpty {
+                                        let match = WikiAssetStore.shared.itemAsset(for: vm.plants[i].plantName)
+                                        WikiThumbnailView(
+                                            url: match?.url,
+                                            isPixelArt: true,
+                                            fallbackSystemImage: "leaf.fill",
+                                            fallbackTint: GlassPalette.okGreen,
+                                            size: 32,
+                                            cornerRadius: 8
+                                        )
+                                    }
                                     GlassBadge("槽位 \(i)", tint: GlassPalette.okGreen)
                                     Spacer()
                                     Picker("植物", selection: $vm.plants[i].plantName) {
@@ -396,7 +421,16 @@ public struct GardenRoomView: View {
                                 set: { vm.roomLevels[key] = $0 }
                             )
                             Stepper(value: binding, in: 0...5) {
-                                HStack {
+                                HStack(spacing: 10) {
+                                    let match = WikiAssetStore.shared.itemAsset(for: key)
+                                    WikiThumbnailView(
+                                        url: match?.url,
+                                        isPixelArt: true,
+                                        fallbackSystemImage: "house.fill",
+                                        fallbackTint: GlassPalette.accent,
+                                        size: 32,
+                                        cornerRadius: 8
+                                    )
                                     Text(ChineseCatalog.shared.entityName(key))
                                         .font(.subheadline)
                                     Spacer()
@@ -434,6 +468,33 @@ public struct LogGuideView: View {
                     }
                     .padding(18)
                     .liquidGlassCard(cornerRadius: 22)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("离线图鉴资产", systemImage: "photo.on.rectangle.angled")
+                            .font(.headline)
+                            .foregroundStyle(.purple)
+                        if let meta = WikiAssetStore.shared.meta, let total = meta.totalFiles, total > 0 {
+                            let mb = Double(meta.totalBytes ?? 0) / (1024.0 * 1024.0)
+                            let c = meta.counts ?? [:]
+                            Text(String(
+                                format: "已离线内置 %d 张图鉴图片（约 %.1f MB）\n角色/皮肤 %d · 技能 %d · 宠物 %d · 武器 %d · 物品 %d",
+                                total, mb,
+                                c["heroes"] ?? 0, c["skills"] ?? 0, c["pets"] ?? 0, c["weapons"] ?? 0, c["items"] ?? 0
+                            ))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else if WikiAssetStore.shared.hasAssets {
+                            Text("已检测到离线 WikiAssets 资源包。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("当前为轻量无图包；打包前运行 scripts/sync_wiki_assets.py 即可自动内置全图鉴离线图片。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(18)
+                    .liquidGlassCard(cornerRadius: 22, tint: .purple)
 
                     VStack(alignment: .leading, spacing: 8) {
                         Label("运行日志", systemImage: "terminal")

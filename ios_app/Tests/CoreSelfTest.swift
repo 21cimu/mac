@@ -349,6 +349,45 @@ struct CoreSelfTest {
             expect(aRe.heroes.first(where: { $0.id == "Ranger" })?.unlocked == true, "Apple Ranger unlocked")
         }
 
+        // 4. Test WikiAssetStore path resolution, derived item routing, and graceful nil fallback
+        do {
+            let tmpDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("sk_wiki_test_\(UUID().uuidString)", isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: tmpDir) }
+            let fm = FileManager.default
+            for sub in ["heroes", "skills", "pets", "weapons", "items"] {
+                try fm.createDirectory(at: tmpDir.appendingPathComponent(sub, isDirectory: true), withIntermediateDirectories: true)
+            }
+            let dummy = Data([0x52, 0x49, 0x46, 0x46])
+            try dummy.write(to: tmpDir.appendingPathComponent("heroes/Knight_0_sprite.webp"))
+            try dummy.write(to: tmpDir.appendingPathComponent("heroes/Knight_0_art.webp"))
+            try dummy.write(to: tmpDir.appendingPathComponent("heroes/Knight_12_sprite.webp"))
+            try dummy.write(to: tmpDir.appendingPathComponent("skills/Knight_0.webp"))
+            try dummy.write(to: tmpDir.appendingPathComponent("pets/Cat.webp"))
+            try dummy.write(to: tmpDir.appendingPathComponent("weapons/weapon_001.webp"))
+            try dummy.write(to: tmpDir.appendingPathComponent("items/plant_cactus.webp"))
+            try dummy.write(to: tmpDir.appendingPathComponent("items/_blueprint_default.webp"))
+
+            let store = WikiAssetStore(rootURL: tmpDir)
+            expect(store.hasAssets == true, "WikiAssetStore detects non-empty assets")
+            expect(store.heroSpriteURL(hero: "knight", skinIndex: 0)?.lastPathComponent == "Knight_0_sprite.webp", "heroSpriteURL case-insensitive")
+            expect(store.heroArtURL(hero: "Knight", skinIndex: 0)?.lastPathComponent == "Knight_0_art.webp", "heroArtURL direct hit")
+            expect(store.heroArtURL(hero: "Knight", skinIndex: 999) == nil, "missing skin art returns nil")
+            expect(store.skillIconURL(hero: "Knight", skillIndex: 0)?.lastPathComponent == "Knight_0.webp", "skillIconURL hit")
+            expect(store.petSpriteURL(petKey: "Cat")?.lastPathComponent == "Cat.webp", "petSpriteURL hit")
+            expect(store.weaponSpriteURL(weaponKey: "weapon_1")?.lastPathComponent == "weapon_001.webp", "weapon zero-pad fallback")
+            expect(store.itemAsset(for: "plant_cactus_seed")?.url.lastPathComponent == "plant_cactus.webp", "seed reuses plant sprite")
+            expect(store.itemAsset(for: "material_skin_fragment_c0_s12")?.url.lastPathComponent == "Knight_12_sprite.webp", "skin fragment reuses skin sprite")
+            expect(store.itemAsset(for: "blueprint_weapon_001")?.url.lastPathComponent == "weapon_001.webp", "weapon blueprint reuses weapon sprite")
+            expect(store.itemAsset(for: "material_skill_Knight_1")?.url.lastPathComponent == "Knight_0.webp", "skill book reuses skill icon")
+            expect(store.itemAsset(for: "blueprint_unknown_xyz")?.url.lastPathComponent == "_blueprint_default.webp", "unknown blueprint fallback")
+            expect(store.itemAsset(for: "nonexistent_entity") == nil, "unknown entity returns nil")
+
+            let emptyStore = WikiAssetStore(rootURL: tmpDir.appendingPathComponent("missing_dir"))
+            expect(emptyStore.hasAssets == false, "empty store reports hasAssets == false")
+            expect(emptyStore.heroSpriteURL(hero: "Knight", skinIndex: 0) == nil, "empty store returns nil safely")
+        }
+
         print("ALL SWIFT CORE TESTS PASSED!")
     }
 }

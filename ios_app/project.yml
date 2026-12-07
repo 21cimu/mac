@@ -13,6 +13,9 @@ targets:
       - path: Sources
       - path: Resources/strings.json
       - path: Resources/Assets.xcassets
+      - path: Resources/WikiAssets
+        type: folder
+        buildPhase: resources
     info:
       path: Info.plist
       properties:

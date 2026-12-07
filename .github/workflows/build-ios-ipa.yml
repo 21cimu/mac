@@ -1,11 +1,22 @@
 name: Build iOS SoulKnightEditor IPA
 
 on:
+  workflow_dispatch:
+    inputs:
+      include_wiki_assets:
+        description: "是否打包离线 Wiki 全图鉴图片（WebP）"
+        type: boolean
+        default: true
+      refresh_manifest:
+        description: "是否向 Fandom Wiki 重新刷新清单（新增版本皮肤时勾选）"
+        type: boolean
+        default: false
   push:
     paths:
       - 'ios_app/**'
+      - 'scripts/sync_wiki_assets.py'
+      - 'scripts/wiki_asset_manifest.json'
       - '.github/workflows/build-ios-ipa.yml'
-  workflow_dispatch:
 
 jobs:
   build-ipa:
@@ -30,10 +41,30 @@ jobs:
             ios_app/Sources/Core/ZipArchive.swift \
             ios_app/Sources/Core/SaveCrypto.swift \
             ios_app/Sources/Core/ChineseCatalog.swift \
+            ios_app/Sources/Core/WikiAssetStore.swift \
             ios_app/Sources/Core/GameSaveEngine.swift \
             ios_app/Tests/CoreSelfTest.swift \
             -o /tmp/core_selftest
           /tmp/core_selftest ios_app/Resources/strings.json
+
+      - name: Cache Wiki WebP Assets
+        if: ${{ inputs.include_wiki_assets != false }}
+        uses: actions/cache@v4
+        with:
+          path: ios_app/Resources/WikiAssets
+          key: wiki-assets-${{ hashFiles('scripts/wiki_asset_manifest.json') }}
+          restore-keys: |
+            wiki-assets-
+
+      - name: Sync Wiki Offline Assets
+        if: ${{ inputs.include_wiki_assets != false }}
+        run: |
+          python3 -m pip install --quiet pillow
+          FLAGS="--workers 6"
+          if [ "${{ inputs.refresh_manifest }}" = "true" ]; then
+            FLAGS="$FLAGS --refresh-manifest"
+          fi
+          python3 -u scripts/sync_wiki_assets.py $FLAGS
 
       - name: Install xcodegen and generate Xcode project
         run: |
@@ -64,6 +95,10 @@ jobs:
           cp -R build_out/SoulKnightEditor.app ipa_stage/Payload/
           file ipa_stage/Payload/SoulKnightEditor.app/SoulKnightEditor
           ls -lh ipa_stage/Payload/SoulKnightEditor.app/strings.json
+          if [ "${{ inputs.include_wiki_assets != false }}" = "true" ]; then
+            test -f ipa_stage/Payload/SoulKnightEditor.app/WikiAssets/meta.json
+            cat ipa_stage/Payload/SoulKnightEditor.app/WikiAssets/meta.json
+          fi
           (cd ipa_stage && zip -ry ../SoulKnightEditor.ipa Payload)
           ls -lh SoulKnightEditor.ipa
 

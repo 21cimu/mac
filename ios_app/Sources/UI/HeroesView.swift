@@ -61,13 +61,15 @@ public struct HeroesView: View {
         let ownedSk = h.unlocked ? max(1, h.skills.filter(\.unlocked).count) : 0
         let ownedSkin = h.skins.filter { $0.key == 0 ? h.unlocked : $0.owned }.count
         return HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill((h.unlocked ? GlassPalette.accent : Color.gray).opacity(0.18))
-                    .frame(width: 44, height: 44)
-                Image(systemName: h.unlocked ? "person.fill.checkmark" : "person.fill")
-                    .foregroundStyle(h.unlocked ? GlassPalette.accent : .secondary)
-            }
+            WikiThumbnailView(
+                url: WikiAssetStore.shared.heroSpriteURL(hero: h.name, skinIndex: 0),
+                isPixelArt: true,
+                fallbackSystemImage: h.unlocked ? "person.fill.checkmark" : "person.fill",
+                fallbackTint: h.unlocked ? GlassPalette.accent : .secondary,
+                size: 48,
+                cornerRadius: 14,
+                dimmed: !h.unlocked
+            )
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(cat.heroName(h.name))
@@ -102,14 +104,40 @@ public struct HeroDetailView: View {
     @ObservedObject var vm: EditorViewModel
     let heroIndex: Int
     @State private var skinQuery: String = ""
+    @State private var previewTarget: SkinPreviewTarget?
 
     public var body: some View {
         let cat = ChineseCatalog.shared
         let hero = vm.heroes[heroIndex]
+        let ownedSk = hero.unlocked
+            ? hero.skills.filter { $0.key == 0 || $0.unlocked }.count
+            : 0
+        let ownedSkinCount = hero.skins.filter { $0.key == 0 ? hero.unlocked : $0.owned }.count
         ZStack {
             LiquidGlassCanvas()
             ScrollView {
                 VStack(spacing: 16) {
+                    // 顶部角色立绘/像素横幅（点击看高清立绘）
+                    HeroPortraitBanner(
+                        heroKey: hero.name,
+                        heroDisplayName: cat.heroName(hero.name),
+                        unlocked: hero.unlocked,
+                        level: hero.level,
+                        ownedSkills: ownedSk,
+                        totalSkills: hero.skills.count,
+                        ownedSkins: ownedSkinCount,
+                        totalSkins: hero.skins.count
+                    ) {
+                        let defaultIdx = hero.skins.firstIndex(where: { $0.key == 0 })
+                        previewTarget = SkinPreviewTarget(
+                            heroKey: hero.name,
+                            heroDisplayName: cat.heroName(hero.name),
+                            skinIndex: 0,
+                            skinDisplayName: cat.skinName(hero: hero.name, index: 0),
+                            skinArrayIndex: defaultIdx
+                        )
+                    }
+
                     // 基础状态卡片
                     VStack(spacing: 14) {
                         Toggle(isOn: Binding(
@@ -192,14 +220,27 @@ public struct HeroDetailView: View {
                                         vm.setHeroSkill(heroIndex: heroIndex, skillArrayIndex: sIdx, unlocked: newVal)
                                     }
                                 )) {
-                                    HStack(spacing: 6) {
-                                        Text(title)
-                                            .font(.subheadline)
-                                        if let rating {
-                                            SkillRatingBadge(rating: rating)
-                                        }
-                                        if isDefaultFirst && hero.unlocked {
-                                            GlassBadge("默认自带", tint: GlassPalette.okGreen)
+                                    HStack(spacing: 10) {
+                                        WikiThumbnailView(
+                                            url: WikiAssetStore.shared.skillIconURL(hero: hero.name, skillIndex: sk.key),
+                                            isPixelArt: true,
+                                            fallbackSystemImage: "bolt.fill",
+                                            fallbackTint: hero.unlocked ? GlassPalette.warmAmber : .secondary,
+                                            size: 34,
+                                            cornerRadius: 9,
+                                            dimmed: !hero.unlocked
+                                        )
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            HStack(spacing: 6) {
+                                                Text(title)
+                                                    .font(.subheadline)
+                                                if let rating {
+                                                    SkillRatingBadge(rating: rating)
+                                                }
+                                            }
+                                            if isDefaultFirst && hero.unlocked {
+                                                GlassBadge("默认自带", tint: GlassPalette.okGreen)
+                                            }
                                         }
                                     }
                                 }
@@ -248,28 +289,71 @@ public struct HeroDetailView: View {
                                 let isDefaultSkin = (sk.key == 0)
                                 let nm = cat.skinName(hero: hero.name, index: sk.key)
                                 let label = nm.hasPrefix("皮肤 ") ? nm : "\(sk.key) · \(nm)"
+                                let spriteURL = WikiAssetStore.shared.heroSpriteURL(hero: hero.name, skinIndex: sk.key)
+                                let artURL = WikiAssetStore.shared.heroArtURL(hero: hero.name, skinIndex: sk.key)
+                                let hasAnyArt = (artURL != nil || spriteURL != nil)
+                                let isOwned = isDefaultSkin ? hero.unlocked : sk.owned
+
                                 if i != indices.first { Divider().opacity(0.25) }
-                                Toggle(isOn: Binding(
-                                    get: {
-                                        isDefaultSkin ? vm.heroes[heroIndex].unlocked : vm.heroes[heroIndex].skins[i].owned
-                                    },
-                                    set: { newVal in
-                                        vm.setHeroSkin(heroIndex: heroIndex, skinArrayIndex: i, owned: newVal)
-                                    }
-                                )) {
-                                    HStack(spacing: 8) {
-                                        Text(label)
-                                            .font(.subheadline)
-                                        if isDefaultSkin {
-                                            GlassBadge(
-                                                hero.unlocked ? "默认自带" : "随角色解锁",
-                                                tint: hero.unlocked ? GlassPalette.okGreen : .secondary
+                                HStack(spacing: 10) {
+                                    Button {
+                                        previewTarget = SkinPreviewTarget(
+                                            heroKey: hero.name,
+                                            heroDisplayName: cat.heroName(hero.name),
+                                            skinIndex: sk.key,
+                                            skinDisplayName: nm,
+                                            skinArrayIndex: i
+                                        )
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            WikiThumbnailView(
+                                                url: spriteURL ?? artURL,
+                                                isPixelArt: spriteURL != nil,
+                                                fallbackSystemImage: "sparkles",
+                                                fallbackTint: .purple,
+                                                size: 40,
+                                                cornerRadius: 10,
+                                                badgeSystemImage: artURL != nil ? "photo.fill" : nil,
+                                                dimmed: !isOwned
                                             )
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                HStack(spacing: 6) {
+                                                    Text(label)
+                                                        .font(.subheadline)
+                                                        .foregroundStyle(.primary)
+                                                        .multilineTextAlignment(.leading)
+                                                    if isDefaultSkin {
+                                                        GlassBadge(
+                                                            hero.unlocked ? "默认自带" : "随角色解锁",
+                                                            tint: hero.unlocked ? GlassPalette.okGreen : .secondary
+                                                        )
+                                                    }
+                                                }
+                                                if artURL != nil {
+                                                    Text("点击查看高清立绘")
+                                                        .font(.caption2)
+                                                        .foregroundStyle(.purple.opacity(0.85))
+                                                }
+                                            }
+                                            Spacer(minLength: 0)
                                         }
+                                        .contentShape(Rectangle())
                                     }
+                                    .buttonStyle(.plain)
+                                    .disabled(!hasAnyArt)
+
+                                    Toggle(label, isOn: Binding(
+                                        get: {
+                                            isDefaultSkin ? vm.heroes[heroIndex].unlocked : vm.heroes[heroIndex].skins[i].owned
+                                        },
+                                        set: { newVal in
+                                            vm.setHeroSkin(heroIndex: heroIndex, skinArrayIndex: i, owned: newVal)
+                                        }
+                                    ))
+                                    .labelsHidden()
+                                    .tint(.purple)
+                                    .disabled(isDefaultSkin)
                                 }
-                                .tint(.purple)
-                                .disabled(isDefaultSkin)
                             }
                         }
                         .padding(18)
@@ -282,6 +366,10 @@ public struct HeroDetailView: View {
         }
         .navigationTitle(cat.heroName(hero.name))
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $previewTarget) { target in
+            SkinPortraitPreviewSheet(vm: vm, heroIndex: heroIndex, target: target)
+                .presentationDetents([.large, .medium])
+        }
     }
 }
 
