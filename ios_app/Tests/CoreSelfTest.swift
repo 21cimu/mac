@@ -355,7 +355,7 @@ struct CoreSelfTest {
                 .appendingPathComponent("sk_wiki_test_\(UUID().uuidString)", isDirectory: true)
             defer { try? FileManager.default.removeItem(at: tmpDir) }
             let fm = FileManager.default
-            for sub in ["heroes", "skills", "pets", "weapons", "items"] {
+            for sub in ["heroes", "skills", "pets", "weapons", "weapon_skins", "items"] {
                 try fm.createDirectory(at: tmpDir.appendingPathComponent(sub, isDirectory: true), withIntermediateDirectories: true)
             }
             let dummy = Data([0x52, 0x49, 0x46, 0x46])
@@ -365,6 +365,7 @@ struct CoreSelfTest {
             try dummy.write(to: tmpDir.appendingPathComponent("skills/Knight_0.webp"))
             try dummy.write(to: tmpDir.appendingPathComponent("pets/Cat.webp"))
             try dummy.write(to: tmpDir.appendingPathComponent("weapons/weapon_001.webp"))
+            try dummy.write(to: tmpDir.appendingPathComponent("weapon_skins/weapon_001_s_1.webp"))
             try dummy.write(to: tmpDir.appendingPathComponent("items/plant_cactus.webp"))
             try dummy.write(to: tmpDir.appendingPathComponent("items/_blueprint_default.webp"))
 
@@ -376,6 +377,8 @@ struct CoreSelfTest {
             expect(store.skillIconURL(hero: "Knight", skillIndex: 0)?.lastPathComponent == "Knight_0.webp", "skillIconURL hit")
             expect(store.petSpriteURL(petKey: "Cat")?.lastPathComponent == "Cat.webp", "petSpriteURL hit")
             expect(store.weaponSpriteURL(weaponKey: "weapon_1")?.lastPathComponent == "weapon_001.webp", "weapon zero-pad fallback")
+            expect(store.weaponSkinSpriteURL(skinID: "weapon_001_s_1", weaponKey: "weapon_001")?.lastPathComponent == "weapon_001_s_1.webp", "weaponSkinSpriteURL direct hit")
+            expect(store.weaponSkinSpriteURL(skinID: "weapon_001_s_9", weaponKey: "weapon_001")?.lastPathComponent == "weapon_001.webp", "weaponSkinSpriteURL base fallback")
             expect(store.itemAsset(for: "plant_cactus_seed")?.url.lastPathComponent == "plant_cactus.webp", "seed reuses plant sprite")
             expect(store.itemAsset(for: "material_skin_fragment_c0_s12")?.url.lastPathComponent == "Knight_12_sprite.webp", "skin fragment reuses skin sprite")
             expect(store.itemAsset(for: "blueprint_weapon_001")?.url.lastPathComponent == "weapon_001.webp", "weapon blueprint reuses weapon sprite")
@@ -386,6 +389,115 @@ struct CoreSelfTest {
             let emptyStore = WikiAssetStore(rootURL: tmpDir.appendingPathComponent("missing_dir"))
             expect(emptyStore.hasAssets == false, "empty store reports hasAssets == false")
             expect(emptyStore.heroSpriteURL(hero: "Knight", skinIndex: 0) == nil, "empty store returns nil safely")
+        }
+
+        // 5. Test Weapon Skins catalog + weapon_evolution_data round-trip (per-weapon + bulk unlock)
+        do {
+            expect(cat.weaponSkins.count == 145, "weapon_skins catalog has 145 weapons")
+            expect(cat.weaponSkins["weapon_223"]?.count == 3, "weapon_223 has 3 skins")
+            let wsUID = "99887766"
+            let wsGame: [String: Any] = [
+                "gems": 1000,
+                "heroUnlock": ["Knight": true],
+                "heroLevel": ["Knight": 5],
+                "heroSkillUnlock": ["Knight": [["Key": 0, "Value": true]]],
+                "skinLock": ["Knight": [["Key": 0, "Value": 1]]],
+                "petUnlock": ["Cat": true],
+            ]
+            let wsEvo: [String: Any] = [
+                "weapons": [
+                    "weapon_003": [
+                        "Name": "weapon_003",
+                        "Level": 1,
+                        "CurrentSkinIndex": 0,
+                        "UnlockedSkins": ["weapon_003_s_1"],
+                    ]
+                ]
+            ]
+            let wsPlist: [String: Any] = [
+                "last_chilly_uid": wsUID,
+                "OpenRijTest_\(wsUID)": 1,
+            ]
+            let z1w = ZipWriter()
+            try z1w.add(name: "game.data", data: try SaveCrypto.encryptGameData(wsGame))
+            try z1w.add(name: "weapon_evolution_data_\(wsUID)_.data.new", data: try SaveCrypto.encryptShard(wsEvo, filename: "weapon_evolution_data_\(wsUID)_.data.new"))
+            let z1b = z1w.finalize()
+            let z2w = ZipWriter()
+            let plb = try PropertyListSerialization.data(fromPropertyList: wsPlist, format: .binary, options: 0)
+            try z2w.add(name: "Preferences/com.ChillyRoom.DungeonShooter.plist", data: plb)
+            let z2b = z2w.finalize()
+            let mf: [String: Any] = [
+                "fileCount": 3,
+                "files": [
+                    ["path": "Documents/game.data", "size": 1],
+                    ["path": "Documents/weapon_evolution_data_\(wsUID)_.data.new", "size": 1],
+                    ["path": "Library/Preferences/com.ChillyRoom.DungeonShooter.plist", "size": plb.count],
+                ],
+                "innerArchives": [
+                    ["name": "1.zip", "root": "Documents", "size": z1b.count, "sha256": ""],
+                    ["name": "2.zip", "root": "Library", "size": z2b.count, "sha256": ""],
+                ],
+            ]
+            let outW = ZipWriter()
+            try outW.add(name: "manifest.json", data: try JSONSerialization.data(withJSONObject: mf))
+            try outW.add(name: "1.zip", data: z1b, compress: false)
+            try outW.add(name: "2.zip", data: z2b, compress: false)
+            let wsSession = try GameSaveEngine.load(archiveData: outW.finalize(), fileName: "ws.gamesave", weaponSkinsCatalog: cat.weaponSkins)
+            expect(wsSession.weaponSkins.count == 145, "session loads all 145 weapon skin entries")
+            let w003 = wsSession.weaponSkins.first { $0.weaponKey == "weapon_003" }
+            expect(w003?.unlockedSkins == ["weapon_003_s_1"], "weapon_003 existing skin loaded")
+            expect(w003?.level == 1, "weapon_003 existing level preserved")
+
+            // Test selective unlock + equip on weapon_223
+            var editedWS = wsSession.weaponSkins
+            if let idx223 = editedWS.firstIndex(where: { $0.weaponKey == "weapon_223" }) {
+                editedWS[idx223].unlockedSkins = ["weapon_223_s_2"]
+                editedWS[idx223].currentSkinIndex = 2
+            }
+            let initP = GameSaveEngine.initialPresets(for: wsSession)
+            let patch1 = try GameSaveEngine.applyAndExport(
+                session: wsSession,
+                presets: initP,
+                initialPresets: initP,
+                editedHeroes: wsSession.heroes,
+                editedPets: wsSession.pets,
+                editedMaterials: wsSession.materials,
+                editedSeeds: wsSession.seeds,
+                editedBlueprints: wsSession.blueprints,
+                editedItemUnlock: wsSession.itemUnlock,
+                editedPlants: wsSession.plants,
+                editedRoomLevels: wsSession.roomLevels,
+                editedWeaponUsed: wsSession.weaponUsedTimes,
+                editedWeaponSkins: editedWS
+            )
+            let re1 = try GameSaveEngine.load(archiveData: patch1.data, fileName: patch1.suggestedFileName, weaponSkinsCatalog: cat.weaponSkins)
+            let w223Re = re1.weaponSkins.first { $0.weaponKey == "weapon_223" }
+            expect(w223Re?.unlockedSkins == ["weapon_223_s_2"], "weapon_223 skin unlocked round-trip")
+            expect(w223Re?.currentSkinIndex == 2, "weapon_223 currentSkinIndex equipped round-trip")
+            expect(re1.weaponSkins.first { $0.weaponKey == "weapon_003" }?.level == 1, "weapon_003 level untouched")
+
+            // Test bulk allWeaponSkins preset
+            var bulkP = initP
+            bulkP.allWeaponSkins = true
+            let patch2 = try GameSaveEngine.applyAndExport(
+                session: wsSession,
+                presets: bulkP,
+                initialPresets: initP,
+                editedHeroes: wsSession.heroes,
+                editedPets: wsSession.pets,
+                editedMaterials: wsSession.materials,
+                editedSeeds: wsSession.seeds,
+                editedBlueprints: wsSession.blueprints,
+                editedItemUnlock: wsSession.itemUnlock,
+                editedPlants: wsSession.plants,
+                editedRoomLevels: wsSession.roomLevels,
+                editedWeaponUsed: wsSession.weaponUsedTimes,
+                editedWeaponSkins: wsSession.weaponSkins
+            )
+            let re2 = try GameSaveEngine.load(archiveData: patch2.data, fileName: patch2.suggestedFileName, weaponSkinsCatalog: cat.weaponSkins)
+            let totalUnlocked = re2.weaponSkins.reduce(0) { $0 + $1.unlockedSkins.count }
+            expect(totalUnlocked == 149, "bulk allWeaponSkins unlocks all 149 weapon skins (got \(totalUnlocked))")
+            expect(GameSaveEngine.initialPresets(for: re2).allWeaponSkins == true, "initialPresets detects allWeaponSkins")
         }
 
         print("ALL SWIFT CORE TESTS PASSED!")

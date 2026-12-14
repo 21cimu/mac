@@ -126,6 +126,14 @@ public final class WikiAssetStore {
         return nil
     }
 
+    public func weaponSkinSpriteURL(skinID: String, weaponKey: String? = nil) -> URL? {
+        if let u = existingURL("weapon_skins", skinID) { return u }
+        if let wk = weaponKey {
+            return weaponSpriteURL(weaponKey: wk)
+        }
+        return nil
+    }
+
     /// 物品（材料 / 种子 / 植物 / 蓝图 / 客厅设施）智能路由：
     /// 优先查 items/<key>.webp，其次自动复用已打包的角色皮肤图、技能图、武器图与植物图，避免重复占包体。
     public func itemAsset(for entityKey: String) -> ItemAssetMatch? {

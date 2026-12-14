@@ -477,9 +477,9 @@ public struct LogGuideView: View {
                             let mb = Double(meta.totalBytes ?? 0) / (1024.0 * 1024.0)
                             let c = meta.counts ?? [:]
                             Text(String(
-                                format: "已离线内置 %d 张图鉴图片（约 %.1f MB）\n角色/皮肤 %d · 技能 %d · 宠物 %d · 武器 %d · 物品 %d",
+                                format: "已离线内置 %d 张图鉴图片（约 %.1f MB）\n角色/皮肤 %d · 技能 %d · 宠物 %d · 武器 %d · 武器皮肤 %d · 物品 %d",
                                 total, mb,
-                                c["heroes"] ?? 0, c["skills"] ?? 0, c["pets"] ?? 0, c["weapons"] ?? 0, c["items"] ?? 0
+                                c["heroes"] ?? 0, c["skills"] ?? 0, c["pets"] ?? 0, c["weapons"] ?? 0, c["weapon_skins"] ?? 0, c["items"] ?? 0
                             ))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

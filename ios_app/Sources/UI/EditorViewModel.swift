@@ -45,6 +45,7 @@ public final class EditorViewModel: ObservableObject {
     @Published public var plants: [PlantSlot] = []
     @Published public var roomLevels: [String: Int] = [:]
     @Published public var weaponUsedTimes: [String: Int] = [:]
+    @Published public var weaponSkins: [WeaponSkinState] = []
 
     // 导出、日志与历史时间线
     @Published public var logs: [String] = []
@@ -133,11 +134,14 @@ public final class EditorViewModel: ObservableObject {
         plants = s.plants
         roomLevels = s.roomLevels
         weaponUsedTimes = s.weaponUsedTimes
+        weaponSkins = s.weaponSkins
 
+        let ownedWS = s.weaponSkins.reduce(0) { $0 + $1.unlockedSkins.count }
+        let totalWS = s.weaponSkins.reduce(0) { $0 + $1.availableSkins.count }
         var lines: [String] = [
             "已载入：\(s.fileName)",
             "账号 UID：\(s.displayUID) · 格式：\(s.useRijNew ? "新版 .data.new" : "旧版 .data")",
-            "角色 \(s.heroes.count) · 宠物 \(s.pets.count) · 材料 \(s.materials.count) · 蓝图 \(s.blueprints.count) · 武器 \(s.weaponUsedTimes.count)",
+            "角色 \(s.heroes.count) · 宠物 \(s.pets.count) · 材料 \(s.materials.count) · 蓝图 \(s.blueprints.count) · 武器 \(s.weaponUsedTimes.count) · 武器皮肤 \(ownedWS)/\(totalWS)",
         ]
         if s.battlePass.loaded, let sid = s.battlePass.latestSeason {
             lines.append("训练补给：第\(sid)期 · Lv.\(s.battlePass.latestLevel) · \(s.battlePass.latestHasBuy ? "已开通" : "未开通")")
@@ -265,6 +269,54 @@ public final class EditorViewModel: ObservableObject {
     public func setAllPets(_ unlocked: Bool) {
         for k in pets.keys {
             pets[k] = unlocked
+        }
+        hapticLight()
+    }
+
+    // MARK: - 武器皮肤单项开关、装备切换与批量解锁
+
+    public func setWeaponSkinUnlocked(weaponKey: String, skinID: String, unlocked: Bool) {
+        guard let idx = weaponSkins.firstIndex(where: { $0.weaponKey == weaponKey }) else { return }
+        var list = weaponSkins[idx].unlockedSkins
+        if unlocked {
+            if !list.contains(skinID) {
+                list.append(skinID)
+            }
+        } else {
+            list.removeAll { $0 == skinID }
+            if let sNum = ChineseCatalog.shared.weaponSkinIndex(from: skinID),
+               weaponSkins[idx].currentSkinIndex == sNum {
+                weaponSkins[idx].currentSkinIndex = 0
+            }
+        }
+        weaponSkins[idx].unlockedSkins = list
+        hapticLight()
+    }
+
+    public func setWeaponCurrentSkin(weaponKey: String, skinIndex: Int) {
+        guard let idx = weaponSkins.firstIndex(where: { $0.weaponKey == weaponKey }) else { return }
+        if skinIndex > 0 {
+            let sid = "\(weaponKey)_s_\(skinIndex)"
+            if !weaponSkins[idx].unlockedSkins.contains(sid) {
+                weaponSkins[idx].unlockedSkins.append(sid)
+            }
+        }
+        weaponSkins[idx].currentSkinIndex = max(0, skinIndex)
+        hapticLight()
+    }
+
+    public func setAllWeaponSkins(_ unlocked: Bool) {
+        for i in weaponSkins.indices {
+            if unlocked {
+                var set = Set(weaponSkins[i].unlockedSkins)
+                for sid in weaponSkins[i].availableSkins where !set.contains(sid) {
+                    weaponSkins[i].unlockedSkins.append(sid)
+                    set.insert(sid)
+                }
+            } else {
+                weaponSkins[i].unlockedSkins = []
+                weaponSkins[i].currentSkinIndex = 0
+            }
         }
         hapticLight()
     }
@@ -448,7 +500,7 @@ public final class EditorViewModel: ObservableObject {
             ))
         }
 
-        // 6. 武器
+        // 6. 武器 & 武器皮肤
         if presets.weaponForgePlus8 {
             items.append(ChangeTimelineItem(
                 category: "武器",
@@ -467,6 +519,52 @@ public final class EditorViewModel: ObservableObject {
                 title: cat.entityName(k),
                 detail: "获取次数 \(old) → \(v)"
             ))
+        }
+        if presets.allWeaponSkins && !initialPresets.allWeaponSkins {
+            let totalSkins = weaponSkins.reduce(0) { $0 + $1.availableSkins.count }
+            items.append(ChangeTimelineItem(
+                category: "武器皮肤",
+                icon: "paintbrush.fill",
+                tint: .pink,
+                title: "一键解锁全武器皮肤",
+                detail: "共 \(weaponSkins.count) 把武器 · \(totalSkins) 款皮肤"
+            ))
+        } else {
+            let origWSMap = Dictionary(uniqueKeysWithValues: s.weaponSkins.map { ($0.weaponKey, $0) })
+            var addedCount = 0
+            var removedCount = 0
+            var equippedChanged = 0
+            var sampleNames: [String] = []
+            for ws in weaponSkins {
+                guard let orig = origWSMap[ws.weaponKey] else { continue }
+                let curSet = Set(ws.unlockedSkins)
+                let origSet = Set(orig.unlockedSkins)
+                let addN = curSet.subtracting(origSet).count
+                let remN = origSet.subtracting(curSet).count
+                let eqChanged = (ws.currentSkinIndex != orig.currentSkinIndex)
+                if addN > 0 || remN > 0 || eqChanged {
+                    addedCount += addN
+                    removedCount += remN
+                    if eqChanged { equippedChanged += 1 }
+                    if sampleNames.count < 4 {
+                        sampleNames.append(cat.entityName(ws.weaponKey))
+                    }
+                }
+            }
+            if addedCount > 0 || removedCount > 0 || equippedChanged > 0 {
+                var segs: [String] = []
+                if addedCount > 0 { segs.append("新增 \(addedCount) 款") }
+                if removedCount > 0 { segs.append("取消 \(removedCount) 款") }
+                if equippedChanged > 0 { segs.append("切换装备 \(equippedChanged) 把") }
+                let detail = sampleNames.joined(separator: "、") + "（\(segs.joined(separator: " · "))）"
+                items.append(ChangeTimelineItem(
+                    category: "武器皮肤",
+                    icon: "paintbrush.fill",
+                    tint: .pink,
+                    title: "武器皮肤调整",
+                    detail: detail
+                ))
+            }
         }
 
         // 7. 花圃盆位 / 植物 / 客厅
@@ -548,6 +646,7 @@ public final class EditorViewModel: ObservableObject {
         let pl = plants
         let rl = roomLevels
         let wu = weaponUsedTimes
+        let ws = weaponSkins
 
         Task {
             do {
@@ -564,7 +663,8 @@ public final class EditorViewModel: ObservableObject {
                         editedItemUnlock: iu,
                         editedPlants: pl,
                         editedRoomLevels: rl,
-                        editedWeaponUsed: wu
+                        editedWeaponUsed: wu,
+                        editedWeaponSkins: ws
                     )
                 }.value
 

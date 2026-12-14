@@ -384,14 +384,26 @@ def build_items_manifest(
 def build_weapons_manifest(
     strings: dict[str, Any],
     overrides: dict[str, Any],
-) -> dict[str, dict[str, Any]]:
-    print("[5/5] 正在索引全武器像素图（1,700+ Wiki 武器图）...")
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    print("[5/6] 正在索引全武器与武器皮肤像素图（1,700+ Wiki 武器图）...")
     weapons: dict[str, str] = strings.get("weapons", {})
+    weapon_skins_catalog: dict[str, list[str]] = strings.get("weapon_skins", {})
     zh_en_overrides: dict[str, str] = overrides.get("weapons_zh_en", {})
 
     # 1) 枚举所有 File:Sprite_*.png（一次性带回 URL）
     sprite_imgs = list_allimages_by_prefix("Sprite_")
     sprite_by_norm: dict[str, dict[str, Any]] = {}
+    skin_sprites_by_base: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    skip_suffixes = (
+        "_bullet", "_missile", "_shell", "_arrow", "_barrier", "_charge", "_charging",
+        "_siege", "_attack", "_explosion", "_effect", "_slash", "_laser", "_beam",
+        "_trail", "_proj", "_projectile", "_swing", "_idle", "_alt", "_sword",
+        "_special", "_wave", "_orb", "_ring", "_hit", "_fire", "_ice", "_poison",
+        "_shock", "_melee", "_open", "_close", "_broken", "_empty", "_full", "_glow",
+        "_hold", "_throw", "_spin", "_summon", "_turret", "_drone", "_pet", "_shield",
+        "_scope", "_reload", "_pellet", "_plant", "_unupgrade", "_upgraded",
+    )
+
     for img in sprite_imgs:
         name = img["name"]
         url = img.get("url")
@@ -399,6 +411,15 @@ def build_weapons_manifest(
             continue
         stem = re.sub(r"^Sprite_", "", name, flags=re.IGNORECASE)
         stem = re.sub(r"\.(png|gif|webp)$", "", stem, flags=re.IGNORECASE)
+        if "_-_" in stem:
+            left, right = stem.split("_-_", 1)
+            ll, rl = left.lower(), right.lower()
+            if not any(ll.endswith(s) or rl.endswith(s) for s in skip_suffixes):
+                bn = norm_key(left)
+                skin_sprites_by_base.setdefault(bn, []).append(
+                    (right.replace("_", " "), {"file": f"File:{name}", "url": url, "kind": "sprite"})
+                )
+            continue
         nk = norm_key(stem)
         # 优先保留无后缀主图（跳过 _old / _upgraded / _handmade 等变体冲突）
         if nk not in sprite_by_norm:
@@ -467,13 +488,15 @@ def build_weapons_manifest(
             else:
                 break
 
-    # 3) 多策略匹配每把武器
+    # 3) 多策略匹配每把武器，并记录命中的英文 norm_key 以便匹配武器皮肤图
     weapons_manifest: dict[str, dict[str, Any]] = {}
+    matched_norm_by_wid: dict[str, str] = {}
     for wkey, zh_name in weapons.items():
         # 策略 A：通过中文名 -> 英文名（手写优先 + langlinks 补全）
-        en_name = zh_to_en.get(norm_zh(zh_name))
+        en_name = zh_en_overrides.get(zh_name) or zh_to_en.get(norm_zh(zh_name))
         if en_name:
             nk = norm_key(en_name)
+            matched_norm_by_wid[wkey] = nk
             if nk in sprite_by_norm:
                 weapons_manifest[wkey] = sprite_by_norm[nk]
                 continue
@@ -481,6 +504,7 @@ def build_weapons_manifest(
         # 策略 B：中文名本身是英文/数字（如 AK-47, M14, M4, MP5, UMP9 等）
         if re.fullmatch(r"[A-Za-z0-9\s\-+.'\"]+", zh_name.strip()):
             nk = norm_key(zh_name)
+            matched_norm_by_wid[wkey] = nk
             if nk in sprite_by_norm:
                 weapons_manifest[wkey] = sprite_by_norm[nk]
                 continue
@@ -490,16 +514,33 @@ def build_weapons_manifest(
         if stripped and not stripped.isdigit():
             nk = norm_key(stripped)
             if nk in sprite_by_norm:
+                matched_norm_by_wid[wkey] = nk
                 weapons_manifest[wkey] = sprite_by_norm[nk]
                 continue
             # 去掉末尾数字变体再试一次
             nk2 = norm_key(re.sub(r"[_-]?\d+[a-z]?$", "", stripped))
             if nk2 and len(nk2) >= 5 and nk2 in sprite_by_norm:
+                matched_norm_by_wid[wkey] = nk2
                 weapons_manifest[wkey] = sprite_by_norm[nk2]
                 continue
 
+    # 4) 匹配武器皮肤像素图（weapon_skins/<skinID>.webp）
+    print("[6/6] 正在匹配武器皮肤像素图...")
+    weapon_skins_manifest: dict[str, dict[str, Any]] = {}
+    for wid, skin_ids in weapon_skins_catalog.items():
+        bn = matched_norm_by_wid.get(wid)
+        if not bn:
+            continue
+        candidates = sorted(skin_sprites_by_base.get(bn, []), key=lambda x: x[0].lower())
+        if not candidates:
+            continue
+        for idx, sid in enumerate(skin_ids):
+            chosen = candidates[min(idx, len(candidates) - 1)][1]
+            weapon_skins_manifest[sid] = chosen
+
     print(f"      武器匹配条目：{len(weapons_manifest)}/{len(weapons)}")
-    return dict(sorted(weapons_manifest.items()))
+    print(f"      武器皮肤匹配条目：{len(weapon_skins_manifest)}/{sum(len(v) for v in weapon_skins_catalog.values())}")
+    return dict(sorted(weapons_manifest.items())), dict(sorted(weapon_skins_manifest.items()))
 
 
 def refresh_manifest() -> dict[str, Any]:
@@ -509,7 +550,7 @@ def refresh_manifest() -> dict[str, Any]:
     heroes, skills = build_heroes_and_skills_manifest(strings, overrides)
     pets = build_pets_manifest(strings, overrides)
     items = build_items_manifest(strings, overrides)
-    weapons = build_weapons_manifest(strings, overrides)
+    weapons, weapon_skins = build_weapons_manifest(strings, overrides)
 
     manifest = {
         "schema_version": 1,
@@ -521,6 +562,7 @@ def refresh_manifest() -> dict[str, Any]:
             "pets": pets,
             "items": items,
             "weapons": weapons,
+            "weapon_skins": weapon_skins,
         },
     }
     MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -685,7 +727,7 @@ def sync_assets(
     # 统计当前目录实际存在的全部 .webp 写入 meta.json
     meta_counts: dict[str, int] = {}
     total_bytes = 0
-    for cname in ("heroes", "skills", "pets", "items", "weapons"):
+    for cname in ("heroes", "skills", "pets", "items", "weapons", "weapon_skins"):
         cdir = ASSETS_DIR / cname
         if cdir.is_dir():
             files = list(cdir.glob("*.webp"))
@@ -722,7 +764,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="同步 Soul Knight Fandom Wiki 图片资产到 iOS 资源目录")
     parser.add_argument("--refresh-manifest", action="store_true", help="重新向 Fandom Wiki API 索引并刷新清单")
     parser.add_argument("--report", action="store_true", help="仅打印清单覆盖率，不下载图片")
-    parser.add_argument("--categories", default="heroes,skills,pets,items,weapons", help="逗号分隔的分类列表")
+    parser.add_argument("--categories", default="heroes,skills,pets,items,weapons,weapon_skins", help="逗号分隔的分类列表")
     parser.add_argument("--workers", type=int, default=6, help="并发下载线程数")
     parser.add_argument("--force", action="store_true", help="强制重新下载覆盖已有 WebP")
     parser.add_argument("--limit", type=int, default=None, help="每个分类最多下载 N 张（测试用）")

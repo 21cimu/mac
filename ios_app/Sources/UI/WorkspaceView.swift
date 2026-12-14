@@ -213,6 +213,21 @@ public struct WorkspaceView: View {
                     tint: .orange,
                     isOn: $vm.presets.weaponForgePlus8
                 )
+
+                Divider().opacity(0.35)
+
+                let totalWeaponSkins = vm.weaponSkins.reduce(0) { $0 + $1.availableSkins.count }
+                presetRow(
+                    title: "全武器皮肤解锁",
+                    subtitle: vm.initialPresets.allWeaponSkins
+                        ? "当前存档已解锁全部已知武器皮肤（\(totalWeaponSkins) 款）"
+                        : "写入 weapon_evolution_data，解锁全部 \(totalWeaponSkins) 款武器皮肤",
+                    icon: "paintbrush.fill",
+                    tint: .pink,
+                    isOn: $vm.presets.allWeaponSkins
+                )
+                .disabled(vm.weaponSkins.isEmpty)
+
                 Divider().opacity(0.35)
 
                 let cacheStr = ByteCountFormatter.string(fromByteCount: s.cacheBytes, countStyle: .file)

@@ -58,10 +58,20 @@ public struct BattlePassInfo {
     public let latestHasBuy: Bool
 }
 
+public struct WeaponSkinState: Identifiable, Hashable {
+    public let weaponKey: String
+    public var level: Int
+    public var currentSkinIndex: Int
+    public var unlockedSkins: [String]
+    public var availableSkins: [String]
+    public var id: String { weaponKey }
+}
+
 public struct PresetOptions {
     public var allCharacters: Bool = false
     public var targetLevel: Int = 7
     public var allSkins: Bool = false
+    public var allWeaponSkins: Bool = false
     public var allPets: Bool = false
     public var plantPots: Bool = false
     public var weaponForgePlus8: Bool = false
@@ -69,7 +79,7 @@ public struct PresetOptions {
     public var slimAdCaches: Bool = false
 
     public var anyPreset: Bool {
-        allCharacters || allSkins || allPets || plantPots || weaponForgePlus8 || unlockBattlePass || slimAdCaches
+        allCharacters || allSkins || allWeaponSkins || allPets || plantPots || weaponForgePlus8 || unlockBattlePass || slimAdCaches
     }
 }
 
@@ -102,10 +112,12 @@ public struct LoadedSaveSession {
     public let itemDict: [String: Any]?
     public let bpDict: [String: Any]?
     public let statDict: [String: Any]?
+    public let weaponEvoDict: [String: Any]?
 
     public let itemSourceName: String?
     public let bpSourceName: String?
     public let statSourceName: String?
+    public let weaponEvoSourceName: String?
     public let inner1Names: Set<String>
 
     // UI 可编辑初始状态
@@ -119,6 +131,7 @@ public struct LoadedSaveSession {
     public let plants: [PlantSlot]
     public let roomLevels: [String: Int]
     public let weaponUsedTimes: [String: Int]
+    public let weaponSkins: [WeaponSkinState]
     public let battlePass: BattlePassInfo
 }
 
@@ -156,7 +169,11 @@ public enum GameSaveEngine {
 
     // MARK: - Load .gamesave
 
-    public static func load(archiveData: Data, fileName: String) throws -> LoadedSaveSession {
+    public static func load(
+        archiveData: Data,
+        fileName: String,
+        weaponSkinsCatalog: [String: [String]] = ChineseCatalog.shared.weaponSkins
+    ) throws -> LoadedSaveSession {
         let outer = try ZipReader(data: archiveData)
         guard outer.contains("manifest.json") else {
             throw GameSaveError.missingManifest
@@ -215,6 +232,7 @@ public enum GameSaveEngine {
         let (itemName, itemDict) = try loadShard(inner: inner1, dtype: "item_data", uid: uid, preferNew: useRijNew)
         let (bpName, bpDict) = try loadShard(inner: inner1, dtype: "bp_data", uid: uid, preferNew: useRijNew)
         let (statName, statDict) = try loadShard(inner: inner1, dtype: "statistic", uid: uid, preferNew: useRijNew)
+        let (weaponEvoName, weaponEvoDict) = try loadShard(inner: inner1, dtype: "weapon_evolution_data", uid: uid, preferNew: useRijNew)
 
         // 5. Build editable models
         let heroes = buildHeroes(gameDict: gameDict)
@@ -226,6 +244,7 @@ public enum GameSaveEngine {
         let plants = extractPlants(itemDict?["plants"])
         let roomLevels = extractRoomLevels(gameDict: gameDict)
         let weaponUsedTimes = extractWeaponUsedTimes(statDict: statDict)
+        let weaponSkins = buildWeaponSkins(weaponEvoDict: weaponEvoDict, catalog: weaponSkinsCatalog)
         let bpInfo = extractBattlePass(bpDict: bpDict)
 
         let gemsGame = SaveCrypto.intValue(gameDict["gems"])
@@ -265,9 +284,11 @@ public enum GameSaveEngine {
             itemDict: itemDict,
             bpDict: bpDict,
             statDict: statDict,
+            weaponEvoDict: weaponEvoDict,
             itemSourceName: itemName,
             bpSourceName: bpName,
             statSourceName: statName,
+            weaponEvoSourceName: weaponEvoName,
             inner1Names: inner1Names,
             heroes: heroes,
             pets: pets,
@@ -279,6 +300,7 @@ public enum GameSaveEngine {
             plants: plants,
             roomLevels: roomLevels,
             weaponUsedTimes: weaponUsedTimes,
+            weaponSkins: weaponSkins,
             battlePass: bpInfo
         )
     }
@@ -291,6 +313,10 @@ public enum GameSaveEngine {
         p.plantPots = Self.plantPotSlots.allSatisfy { session.itemUnlock.contains("plant_pot\($0)") }
         p.allCharacters = !session.heroes.isEmpty && session.heroes.allSatisfy { $0.unlocked && $0.skills.allSatisfy(\.unlocked) }
         p.allSkins = !session.heroes.isEmpty && session.heroes.allSatisfy { $0.skins.allSatisfy(\.owned) }
+        p.allWeaponSkins = !session.weaponSkins.isEmpty && session.weaponSkins.allSatisfy { ws in
+            let owned = Set(ws.unlockedSkins)
+            return ws.availableSkins.allSatisfy { owned.contains($0) }
+        }
         p.allPets = !session.pets.isEmpty && session.pets.values.allSatisfy { $0 }
         p.weaponForgePlus8 = false
         return p
@@ -308,7 +334,8 @@ public enum GameSaveEngine {
         editedItemUnlock: [String],
         editedPlants: [PlantSlot],
         editedRoomLevels: [String: Int],
-        editedWeaponUsed: [String: Int]
+        editedWeaponUsed: [String: Int],
+        editedWeaponSkins: [WeaponSkinState] = []
     ) throws -> PatchOutput {
         let basePresets = initialPresets ?? Self.initialPresets(for: session)
         var game = session.gameDict
@@ -316,12 +343,14 @@ public enum GameSaveEngine {
         var item = session.itemDict
         var bp = session.bpDict
         var stat = session.statDict
+        var weaponEvo = session.weaponEvoDict
 
         var gameDirty = false
         var plistDirty = false
         var itemDirty = false
         var bpDirty = false
         var statDirty = false
+        var weaponEvoDirty = false
         var log: [String] = ["开始处理存档：\(session.fileName)（UID \(session.displayUID)）"]
         if session.isAppleLogin {
             log.append("  Apple 存档前缀：\(session.uid)")
@@ -680,6 +709,81 @@ public enum GameSaveEngine {
             }
         }
 
+        // 7b. Weapon Skins (weapon_evolution_data)
+        let applyAllWeaponSkins = presets.allWeaponSkins && !basePresets.allWeaponSkins
+        let targetWeaponSkins = editedWeaponSkins.isEmpty ? session.weaponSkins : editedWeaponSkins
+        if applyAllWeaponSkins {
+            var we = weaponEvo ?? ["weapons": [String: Any]()]
+            var weaponsMap = (we["weapons"] as? [String: Any]) ?? [:]
+            var touchedWeapons = 0
+            var totalSkinsAdded = 0
+            for ws in targetWeaponSkins where !ws.availableSkins.isEmpty {
+                var entry = (weaponsMap[ws.weaponKey] as? [String: Any]) ?? [
+                    "Name": ws.weaponKey,
+                    "Level": ws.level,
+                    "CurrentSkinIndex": ws.currentSkinIndex,
+                    "UnlockedSkins": [String](),
+                ]
+                var existingList = (entry["UnlockedSkins"] as? [Any])?.compactMap { $0 as? String } ?? []
+                let existingSet = Set(existingList)
+                var addedHere = 0
+                for sid in ws.availableSkins where !existingSet.contains(sid) {
+                    existingList.append(sid)
+                    addedHere += 1
+                }
+                if addedHere > 0 || weaponsMap[ws.weaponKey] == nil {
+                    entry["Name"] = ws.weaponKey
+                    if entry["Level"] == nil { entry["Level"] = ws.level }
+                    if entry["CurrentSkinIndex"] == nil { entry["CurrentSkinIndex"] = 0 }
+                    entry["UnlockedSkins"] = existingList
+                    weaponsMap[ws.weaponKey] = entry
+                    touchedWeapons += 1
+                    totalSkinsAdded += addedHere
+                }
+            }
+            if touchedWeapons > 0 {
+                we["weapons"] = weaponsMap
+                weaponEvo = we
+                weaponEvoDirty = true
+                log.append("✓ 一键解锁全武器皮肤（涉及 \(touchedWeapons) 把武器，新增 \(totalSkinsAdded) 款皮肤）")
+            }
+        } else if !editedWeaponSkins.isEmpty {
+            let origMap = Dictionary(uniqueKeysWithValues: session.weaponSkins.map { ($0.weaponKey, $0) })
+            var we = weaponEvo ?? ["weapons": [String: Any]()]
+            var weaponsMap = (we["weapons"] as? [String: Any]) ?? [:]
+            var changedWeapons = 0
+            for ws in editedWeaponSkins {
+                guard let orig = origMap[ws.weaponKey] else { continue }
+                if Set(ws.unlockedSkins) == Set(orig.unlockedSkins) && ws.currentSkinIndex == orig.currentSkinIndex {
+                    continue
+                }
+                var entry = (weaponsMap[ws.weaponKey] as? [String: Any]) ?? [
+                    "Name": ws.weaponKey,
+                    "Level": orig.level,
+                    "CurrentSkinIndex": 0,
+                    "UnlockedSkins": [String](),
+                ]
+                entry["Name"] = ws.weaponKey
+                if entry["Level"] == nil { entry["Level"] = orig.level }
+                entry["UnlockedSkins"] = ws.unlockedSkins
+                let unlockedSet = Set(ws.unlockedSkins)
+                let wantedIdx = ws.currentSkinIndex
+                if wantedIdx > 0 && unlockedSet.contains("\(ws.weaponKey)_s_\(wantedIdx)") {
+                    entry["CurrentSkinIndex"] = wantedIdx
+                } else {
+                    entry["CurrentSkinIndex"] = 0
+                }
+                weaponsMap[ws.weaponKey] = entry
+                changedWeapons += 1
+            }
+            if changedWeapons > 0 {
+                we["weapons"] = weaponsMap
+                weaponEvo = we
+                weaponEvoDirty = true
+                log.append("✓ 武器皮肤单项调整：\(changedWeapons) 把武器")
+            }
+        }
+
         // 8. Encode modified files for 1.zip & 2.zip
         var replace1: [String: Data] = [:]
         var replace2: [String: Data] = [:]
@@ -695,6 +799,9 @@ public enum GameSaveEngine {
         }
         if bpDirty, let bpData = bp {
             try emitShardVariants(dict: bpData, dtype: "bp_data", uid: session.uid, useRijNew: session.useRijNew, existing: session.inner1Names, into: &replace1)
+        }
+        if weaponEvoDirty, let weData = weaponEvo {
+            try emitShardVariants(dict: weData, dtype: "weapon_evolution_data", uid: session.uid, useRijNew: session.useRijNew, existing: session.inner1Names, into: &replace1)
         }
         if plistDirty {
             let plistBytes = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
@@ -1225,6 +1332,42 @@ public enum GameSaveEngine {
             out[k] = SaveCrypto.intValue(v) ?? 0
         }
         return out
+    }
+
+    private static func buildWeaponSkins(
+        weaponEvoDict: [String: Any]?,
+        catalog: [String: [String]]
+    ) -> [WeaponSkinState] {
+        let weaponsMap = (weaponEvoDict?["weapons"] as? [String: Any]) ?? [:]
+        var allKeys = Set(catalog.keys)
+        for (k, v) in weaponsMap {
+            if let dict = v as? [String: Any],
+               let unlocked = dict["UnlockedSkins"] as? [Any], !unlocked.isEmpty {
+                allKeys.insert(k)
+            }
+        }
+        let sortedKeys = allKeys.sorted()
+        return sortedKeys.compactMap { wid -> WeaponSkinState? in
+            let entry = weaponsMap[wid] as? [String: Any]
+            let level = SaveCrypto.intValue(entry?["Level"]) ?? 0
+            let curIdx = SaveCrypto.intValue(entry?["CurrentSkinIndex"]) ?? 0
+            let unlocked = (entry?["UnlockedSkins"] as? [Any])?.compactMap { $0 as? String } ?? []
+            var availSet = Set(catalog[wid] ?? [])
+            for u in unlocked { availSet.insert(u) }
+            guard !availSet.isEmpty else { return nil }
+            let avail = availSet.sorted { a, b in
+                let ia = Int(a.split(separator: "_").last ?? "") ?? 9999
+                let ib = Int(b.split(separator: "_").last ?? "") ?? 9999
+                return ia != ib ? ia < ib : a < b
+            }
+            return WeaponSkinState(
+                weaponKey: wid,
+                level: level,
+                currentSkinIndex: curIdx,
+                unlockedSkins: unlocked,
+                availableSkins: avail
+            )
+        }
     }
 
     private static func extractBattlePass(bpDict: [String: Any]?) -> BattlePassInfo {

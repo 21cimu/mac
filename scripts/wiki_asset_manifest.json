@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T06:52:36.333188+00:00",
+  "generated_at": "2026-12-14T11:32:30.387610+00:00",
   "source": "soul-knight.fandom.com",
   "categories": {
     "heroes": {
@@ -694,6 +694,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/a/a7/Assassin_30.gif/revision/latest?cb=20260816050819",
         "kind": "sprite"
       },
+      "Assassin_31_sprite": {
+        "file": "File:Assassin_31.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/0/08/Assassin_31.gif/revision/latest?cb=20261210133954",
+        "kind": "sprite"
+      },
       "Assassin_3_sprite": {
         "file": "File:Assassin_3.gif",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/f/fc/Assassin_3.gif/revision/latest?cb=20220805090533",
@@ -832,6 +837,16 @@
       "Bard_10_sprite": {
         "file": "File:Bard_10.gif",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/6/6c/Bard_10.gif/revision/latest?cb=20260924191057",
+        "kind": "sprite"
+      },
+      "Bard_11_art": {
+        "file": "File:Bard_11_art.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/1/1a/Bard_11_art.png/revision/latest?cb=20261207104706",
+        "kind": "art"
+      },
+      "Bard_11_sprite": {
+        "file": "File:Bard_11.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/a/a4/Bard_11.gif/revision/latest?cb=20261207085701",
         "kind": "sprite"
       },
       "Bard_1_art": {
@@ -2392,6 +2407,11 @@
       "Knight_37_sprite": {
         "file": "File:Knight_37.gif",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b5/Knight_37.gif/revision/latest?cb=20260927133303",
+        "kind": "sprite"
+      },
+      "Knight_38_sprite": {
+        "file": "File:Knight_38.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/4/44/Knight_38.gif/revision/latest?cb=20261210133849",
         "kind": "sprite"
       },
       "Knight_3_sprite": {
@@ -4074,6 +4094,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/e/e0/Rogue_34.gif/revision/latest?cb=20260927091253",
         "kind": "sprite"
       },
+      "Ranger_35_sprite": {
+        "file": "File:Rogue_35.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/31/Rogue_35.gif/revision/latest?cb=20261210133933",
+        "kind": "sprite"
+      },
       "Ranger_3_sprite": {
         "file": "File:Rogue_3.gif",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/2/21/Rogue_3.gif/revision/latest?cb=20220805165024",
@@ -5256,7 +5281,7 @@
       },
       "Viking_32_sprite": {
         "file": "File:Berserker_32.gif",
-        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/88/Berserker_32.gif/revision/latest?cb=20261102114723",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/88/Berserker_32.gif/revision/latest?cb=20261212085252",
         "kind": "sprite"
       },
       "Viking_3_sprite": {
@@ -7102,6 +7127,16 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b7/Sprite_UZI.png/revision/latest?cb=20191229152055",
         "kind": "sprite"
       },
+      "weapon_006": {
+        "file": "File:Sprite_Splitter_Cannon.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/88/Sprite_Splitter_Cannon.png/revision/latest?cb=20260919153546",
+        "kind": "sprite"
+      },
+      "weapon_007": {
+        "file": "File:Sprite_SnowFoxL.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/6/67/Sprite_SnowFoxL.png/revision/latest?cb=20181217131558",
+        "kind": "sprite"
+      },
       "weapon_008": {
         "file": "File:Sprite_SnowFoxL.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/6/67/Sprite_SnowFoxL.png/revision/latest?cb=20181217131558",
@@ -7282,6 +7317,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/9/98/Sprite_Prototype_Railgun.png/revision/latest?cb=20260624090508",
         "kind": "sprite"
       },
+      "weapon_060": {
+        "file": "File:Sprite_Pioneer.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/81/Sprite_Pioneer.png/revision/latest?cb=20260524185500",
+        "kind": "sprite"
+      },
       "weapon_061": {
         "file": "File:Sprite_Blind_Missile_Battery.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/4/40/Sprite_Blind_Missile_Battery.png/revision/latest?cb=20191229145715",
@@ -7382,6 +7422,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/9/90/Sprite_Hunter_Bow.png/revision/latest?cb=20221010161156",
         "kind": "sprite"
       },
+      "weapon_084": {
+        "file": "File:Sprite_Crystal_Bow.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/84/Sprite_Crystal_Bow.png/revision/latest?cb=20260525102856",
+        "kind": "sprite"
+      },
       "weapon_085": {
         "file": "File:Sprite_Frost_Bow.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/d/d0/Sprite_Frost_Bow.png/revision/latest?cb=20191229150457",
@@ -7422,6 +7467,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b3/Sprite_Laser_Shotgun.png/revision/latest?cb=20191229150818",
         "kind": "sprite"
       },
+      "weapon_093": {
+        "file": "File:Sprite_Fish.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/e/ea/Sprite_Fish.png/revision/latest?cb=20260524132653",
+        "kind": "sprite"
+      },
       "weapon_094": {
         "file": "File:Sprite_Laser_Fish.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/8/8c/Sprite_Laser_Fish.png/revision/latest?cb=20260524145919",
@@ -7430,6 +7480,11 @@
       "weapon_095": {
         "file": "File:Sprite_Shield.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/2/29/Sprite_Shield.png/revision/latest?cb=20220814184913",
+        "kind": "sprite"
+      },
+      "weapon_096": {
+        "file": "File:Sprite_Basketball.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/d/d5/Sprite_Basketball.png/revision/latest?cb=20230402123708",
         "kind": "sprite"
       },
       "weapon_097": {
@@ -7547,6 +7602,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/e/e1/Sprite_Feathered_Crossbow.png/revision/latest?cb=20191229150312",
         "kind": "sprite"
       },
+      "weapon_127": {
+        "file": "File:Sprite_Crystal_Crab's_Katana.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/a/a3/Sprite_Crystal_Crab%27s_Katana.png/revision/latest?cb=20191229150113",
+        "kind": "sprite"
+      },
       "weapon_128": {
         "file": "File:Sprite_Dragon_Bros'_Sniper_Rifle.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/f/f8/Sprite_Dragon_Bros%27_Sniper_Rifle.png/revision/latest?cb=20260501030802",
@@ -7602,6 +7662,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/6/60/Sprite_Floating_Laser.png/revision/latest?cb=20230725163820",
         "kind": "sprite"
       },
+      "weapon_139": {
+        "file": "File:Sprite_Assault_Shotgun.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/34/Sprite_Assault_Shotgun.png/revision/latest?cb=20260526093528",
+        "kind": "sprite"
+      },
       "weapon_140": {
         "file": "File:Sprite_Cherry_Blossom.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/9/93/Sprite_Cherry_Blossom.png/revision/latest?cb=20260526100153",
@@ -7630,6 +7695,16 @@
       "weapon_145": {
         "file": "File:Sprite_Staff_of_Wizard.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b5/Sprite_Staff_of_Wizard.png/revision/latest?cb=20191229151814",
+        "kind": "sprite"
+      },
+      "weapon_146": {
+        "file": "File:Sprite_Plunger.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/c/c7/Sprite_Plunger.png/revision/latest?cb=20260526150545",
+        "kind": "sprite"
+      },
+      "weapon_148": {
+        "file": "File:Sprite_Splash_Railgun.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/9/9a/Sprite_Splash_Railgun.png/revision/latest?cb=20191229151700",
         "kind": "sprite"
       },
       "weapon_149": {
@@ -7697,6 +7772,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/9/92/Sprite_Butcher%27s_Knife.png/revision/latest?cb=20260815033353",
         "kind": "sprite"
       },
+      "weapon_170": {
+        "file": "File:Sprite_Eagle_of_Ice_and_Fire.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/f/fc/Sprite_Eagle_of_Ice_and_Fire.png/revision/latest?cb=20260526145006",
+        "kind": "sprite"
+      },
       "weapon_171": {
         "file": "File:Sprite_Paper_Slip.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/6/68/Sprite_Paper_Slip.png/revision/latest?cb=20260624093744",
@@ -7742,6 +7822,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/f/f6/Sprite_RYB_Assault_Rifle.png/revision/latest?cb=20260805135608",
         "kind": "sprite"
       },
+      "weapon_181": {
+        "file": "File:Sprite_Assault_Rifle_Pro+.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/0/07/Sprite_Assault_Rifle_Pro%2B.png/revision/latest?cb=20191229145421",
+        "kind": "sprite"
+      },
       "weapon_182": {
         "file": "File:Sprite_Poison_Eagle.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/5/5e/Sprite_Poison_Eagle.png/revision/latest?cb=20191229151229",
@@ -7777,6 +7862,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/8/85/Sprite_Iron_Claw.png/revision/latest?cb=20191229150732",
         "kind": "sprite"
       },
+      "weapon_190": {
+        "file": "File:Sprite_Dark_Shadow.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/4/42/Sprite_Dark_Shadow.png/revision/latest?cb=20210414165511",
+        "kind": "sprite"
+      },
       "weapon_193": {
         "file": "File:Sprite_Stone_Hammer.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/d/d8/Sprite_Stone_Hammer.png/revision/latest?cb=20191229151819",
@@ -7797,6 +7887,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/5/54/Sprite_Executioner.png/revision/latest?cb=20191229150305",
         "kind": "sprite"
       },
+      "weapon_200": {
+        "file": "File:Sprite_Laser_Therapy.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/2/20/Sprite_Laser_Therapy.png/revision/latest?cb=20260601080551",
+        "kind": "sprite"
+      },
       "weapon_201": {
         "file": "File:Sprite_Halberd.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/f/fb/Sprite_Halberd.png/revision/latest?cb=20191229150641",
@@ -7812,6 +7907,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/9/98/Sprite_Throwing_Axe.png/revision/latest?cb=20191229151823",
         "kind": "sprite"
       },
+      "weapon_207": {
+        "file": "File:Sprite_Heavy_Hunter_Axe.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/9/97/Sprite_Heavy_Hunter_Axe.png/revision/latest?cb=20260601082306",
+        "kind": "sprite"
+      },
       "weapon_208": {
         "file": "File:Sprite_Vine.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/7/7a/Sprite_Vine.png/revision/latest?cb=20191229152059",
@@ -7820,6 +7920,16 @@
       "weapon_210": {
         "file": "File:Sprite_Tidal_Staff.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/3/3c/Sprite_Tidal_Staff.png/revision/latest?cb=20260601083025",
+        "kind": "sprite"
+      },
+      "weapon_216": {
+        "file": "File:Sprite_Bayonet_Rifle.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/83/Sprite_Bayonet_Rifle.png/revision/latest?cb=20260624092102",
+        "kind": "sprite"
+      },
+      "weapon_220": {
+        "file": "File:Sprite_ExplosiveCrossbow.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/a/af/Sprite_ExplosiveCrossbow.png/revision/latest?cb=20190210092342",
         "kind": "sprite"
       },
       "weapon_221": {
@@ -7832,6 +7942,11 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/d/d4/Sprite_Thunder_Warhammer.png/revision/latest?cb=20191229152007",
         "kind": "sprite"
       },
+      "weapon_223": {
+        "file": "File:Sprite_Green_Basin.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/c/c8/Sprite_Green_Basin.png/revision/latest?cb=20230402120459",
+        "kind": "sprite"
+      },
       "weapon_224": {
         "file": "File:Sprite_Electric_Ninja_Stars.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/0/07/Sprite_Electric_Ninja_Stars.png/revision/latest?cb=20260809142216",
@@ -7840,6 +7955,16 @@
       "weapon_231": {
         "file": "File:Sprite_Groundwater.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/6/6d/Sprite_Groundwater.png/revision/latest?cb=20191229150602",
+        "kind": "sprite"
+      },
+      "weapon_233": {
+        "file": "File:Sprite_Rainbow_Horse.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/80/Sprite_Rainbow_Horse.png/revision/latest?cb=20191229151231",
+        "kind": "sprite"
+      },
+      "weapon_239": {
+        "file": "File:Sprite_SMG_M1.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/3f/Sprite_SMG_M1.png/revision/latest?cb=20191229151614",
         "kind": "sprite"
       },
       "weapon_240": {
@@ -7897,14 +8022,34 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/8/84/Sprite_Blue_Fire_Gatling.png/revision/latest?cb=20191229145818",
         "kind": "sprite"
       },
+      "weapon_260": {
+        "file": "File:Sprite_Brownian_Coilgun.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/0/0d/Sprite_Brownian_Coilgun.png/revision/latest?cb=20260601150014",
+        "kind": "sprite"
+      },
+      "weapon_270": {
+        "file": "File:Sprite_Bayonet_in_a_Gourd.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/82/Sprite_Bayonet_in_a_Gourd.png/revision/latest?cb=20260602090559",
+        "kind": "sprite"
+      },
       "weapon_274": {
         "file": "File:Sprite_Fist_of_Heaven.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/c/ce/Sprite_Fist_of_Heaven.png/revision/latest?cb=20260602092218",
         "kind": "sprite"
       },
+      "weapon_275": {
+        "file": "File:Sprite_Sweet_Talk.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/5/5e/Sprite_Sweet_Talk.png/revision/latest?cb=20191229151820",
+        "kind": "sprite"
+      },
       "weapon_276": {
         "file": "File:Sprite_Death_Note.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/c/c6/Sprite_Death_Note.png/revision/latest?cb=20191229150203",
+        "kind": "sprite"
+      },
+      "weapon_278": {
+        "file": "File:Sprite_Electric_Therapy.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b0/Sprite_Electric_Therapy.png/revision/latest?cb=20260526070127",
         "kind": "sprite"
       },
       "weapon_279": {
@@ -7952,6 +8097,31 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/a/ab/Sprite_Quantum_Ninja_Stars.png/revision/latest?cb=20221228144932",
         "kind": "sprite"
       },
+      "weapon_310": {
+        "file": "File:Sprite_Mo_Dao.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/3b/Sprite_Mo_Dao.png/revision/latest?cb=20200910082353",
+        "kind": "sprite"
+      },
+      "weapon_314": {
+        "file": "File:Sprite_Salamander.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/0/05/Sprite_Salamander.png/revision/latest?cb=20260604155907",
+        "kind": "sprite"
+      },
+      "weapon_315": {
+        "file": "File:Sprite_Super_Shotgun.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/1/18/Sprite_Super_Shotgun.png/revision/latest?cb=20200910081545",
+        "kind": "sprite"
+      },
+      "weapon_316": {
+        "file": "File:Sprite_Ballista.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/4/4b/Sprite_Ballista.png/revision/latest?cb=20250429151318",
+        "kind": "sprite"
+      },
+      "weapon_317": {
+        "file": "File:Sprite_Whisper_of_Dark.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/c/c2/Sprite_Whisper_of_Dark.png/revision/latest?cb=20200910082752",
+        "kind": "sprite"
+      },
       "weapon_318": {
         "file": "File:Sprite_SMG_M4.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/7/78/Sprite_SMG_M4.png/revision/latest?cb=20200910081431",
@@ -7962,14 +8132,79 @@
         "url": "https://static.wikia.nocookie.net/soul-knight/images/7/73/Sprite_Slingshot.png/revision/latest?cb=20240616144308",
         "kind": "sprite"
       },
+      "weapon_323": {
+        "file": "File:Sprite_Breath_of_Hades.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/9/9c/Sprite_Breath_of_Hades.png/revision/latest?cb=20260801041834",
+        "kind": "sprite"
+      },
       "weapon_325": {
         "file": "File:Sprite_Laser_Sword_Purple.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/4/4b/Sprite_Laser_Sword_Purple.png/revision/latest?cb=20201230023052",
         "kind": "sprite"
       },
+      "weapon_330": {
+        "file": "File:Sprite_Pulse.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/81/Sprite_Pulse.png/revision/latest?cb=20260614082731",
+        "kind": "sprite"
+      },
+      "weapon_343": {
+        "file": "File:Sprite_Laser_Rain.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/7/7e/Sprite_Laser_Rain.png/revision/latest?cb=20260525102201",
+        "kind": "sprite"
+      },
+      "weapon_345": {
+        "file": "File:Sprite_Xuan_Ming.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/6/69/Sprite_Xuan_Ming.png/revision/latest?cb=20240619022857",
+        "kind": "sprite"
+      },
+      "weapon_346": {
+        "file": "File:Sprite_Portable_Bomber.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/0/09/Sprite_Portable_Bomber.png/revision/latest?cb=20220225223424",
+        "kind": "sprite"
+      },
+      "weapon_361": {
+        "file": "File:Sprite_Serenity.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/7/74/Sprite_Serenity.png/revision/latest?cb=20230809000806",
+        "kind": "sprite"
+      },
+      "weapon_365": {
+        "file": "File:Sprite_\"Lollipop\".png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/3f/Sprite_%22Lollipop%22.png/revision/latest?cb=20231206221704",
+        "kind": "sprite"
+      },
+      "weapon_371": {
+        "file": "File:Sprite_Buccaneer_Captain's_Naval_Cannon.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b5/Sprite_Buccaneer_Captain%27s_Naval_Cannon.png/revision/latest?cb=20240124133451",
+        "kind": "sprite"
+      },
+      "weapon_372": {
+        "file": "File:Sprite_Staff_of_Wizard.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b5/Sprite_Staff_of_Wizard.png/revision/latest?cb=20191229151814",
+        "kind": "sprite"
+      },
+      "weapon_376": {
+        "file": "File:Sprite_40m_Long_Long_Blade.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b3/Sprite_40m_Long_Long_Blade.png/revision/latest?cb=20240522012805",
+        "kind": "sprite"
+      },
+      "weapon_377": {
+        "file": "File:Sprite_Gatling_Gun.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/32/Sprite_Gatling_Gun.png/revision/latest?cb=20260623172207",
+        "kind": "sprite"
+      },
       "weapon_403": {
         "file": "File:Sprite_Golden_Cudgel.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/b/bd/Sprite_Golden_Cudgel.png/revision/latest?cb=20200910082214",
+        "kind": "sprite"
+      },
+      "weapon_412": {
+        "file": "File:Sprite_Gomoku_Board.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/d/d5/Sprite_Gomoku_Board.png/revision/latest?cb=20260222133216",
+        "kind": "sprite"
+      },
+      "weapon_415": {
+        "file": "File:Sprite_Monster_Compressor.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/9/94/Sprite_Monster_Compressor.png/revision/latest?cb=20260326144042",
         "kind": "sprite"
       },
       "weapon_banana": {
@@ -8045,6 +8280,483 @@
       "weapon_swordfish": {
         "file": "File:Sprite_Swordfish.png",
         "url": "https://static.wikia.nocookie.net/soul-knight/images/c/c2/Sprite_Swordfish.png/revision/latest?cb=20221228154213",
+        "kind": "sprite"
+      }
+    },
+    "weapon_skins": {
+      "weapon_003_s_1": {
+        "file": "File:Sprite_Shotgun_-_Darksilver.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/5/5d/Sprite_Shotgun_-_Darksilver.png/revision/latest?cb=20251215163336",
+        "kind": "sprite"
+      },
+      "weapon_006_s_1": {
+        "file": "File:Sprite_Splitter_Cannon_-_Emberwrath.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/5/5c/Sprite_Splitter_Cannon_-_Emberwrath.png/revision/latest?cb=20260524170625",
+        "kind": "sprite"
+      },
+      "weapon_007_s_1": {
+        "file": "File:Sprite_Snow_Fox_L_-_Frostfae.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/c/c2/Sprite_Snow_Fox_L_-_Frostfae.png/revision/latest?cb=20250430111456",
+        "kind": "sprite"
+      },
+      "weapon_008_s_1": {
+        "file": "File:Sprite_Snow_Fox_L_-_Frostfae.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/c/c2/Sprite_Snow_Fox_L_-_Frostfae.png/revision/latest?cb=20250430111456",
+        "kind": "sprite"
+      },
+      "weapon_009_s_1": {
+        "file": "File:Sprite_Snow_Fox_XL_-_Whitebane.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b8/Sprite_Snow_Fox_XL_-_Whitebane.png/revision/latest?cb=20260524171841",
+        "kind": "sprite"
+      },
+      "weapon_010_s_1": {
+        "file": "File:Sprite_Desert_Eagle_-_Gildtalon.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/e/e1/Sprite_Desert_Eagle_-_Gildtalon.png/revision/latest?cb=20250425025444",
+        "kind": "sprite"
+      },
+      "weapon_011_s_1": {
+        "file": "File:Sprite_Alien_Eagle_-_Ionspark.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/1/1c/Sprite_Alien_Eagle_-_Ionspark.png/revision/latest?cb=20260524174339",
+        "kind": "sprite"
+      },
+      "weapon_015_s_1": {
+        "file": "File:Sprite_Revolver_-_Goldvolver.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/e/eb/Sprite_Revolver_-_Goldvolver.png/revision/latest?cb=20260524174527",
+        "kind": "sprite"
+      },
+      "weapon_029_s_1": {
+        "file": "File:Sprite_Shotgun_Galaxy_-_Torrent.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/2/26/Sprite_Shotgun_Galaxy_-_Torrent.png/revision/latest?cb=20260524175423",
+        "kind": "sprite"
+      },
+      "weapon_033_s_1": {
+        "file": "File:Sprite_Soul_Calibre_-_Galepiercer.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/d/d7/Sprite_Soul_Calibre_-_Galepiercer.gif/revision/latest?cb=20260524180040",
+        "kind": "sprite"
+      },
+      "weapon_036_s_1": {
+        "file": "File:Sprite_Furnace_-_Medium_Well.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/8d/Sprite_Furnace_-_Medium_Well.png/revision/latest?cb=20260623092200",
+        "kind": "sprite"
+      },
+      "weapon_038_s_1": {
+        "file": "File:Sprite_Knight's_Fist_-_Hexbane.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/9/95/Sprite_Knight%27s_Fist_-_Hexbane.png/revision/latest?cb=20260524180401",
+        "kind": "sprite"
+      },
+      "weapon_040_s_1": {
+        "file": "File:Sprite_Flame_Blaster_-_Crimson_Rain.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/0/0c/Sprite_Flame_Blaster_-_Crimson_Rain.png/revision/latest?cb=20260524180916",
+        "kind": "sprite"
+      },
+      "weapon_041_s_1": {
+        "file": "File:Sprite_Gatling_Gun_-_Voltflow.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/f/f8/Sprite_Gatling_Gun_-_Voltflow.png/revision/latest?cb=20260524181245",
+        "kind": "sprite"
+      },
+      "weapon_043_s_1": {
+        "file": "File:Sprite_Bazooka_-_Pyroblast.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/1/12/Sprite_Bazooka_-_Pyroblast.png/revision/latest?cb=20250429084805",
+        "kind": "sprite"
+      },
+      "weapon_044_s_1": {
+        "file": "File:Sprite_Implosion_-_Bloodlotus.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b1/Sprite_Implosion_-_Bloodlotus.png/revision/latest?cb=20260524181830",
+        "kind": "sprite"
+      },
+      "weapon_055_s_1": {
+        "file": "File:Sprite_SMG_M2_-_Polyhedron.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/8c/Sprite_SMG_M2_-_Polyhedron.png/revision/latest?cb=20260524182216",
+        "kind": "sprite"
+      },
+      "weapon_059_s_1": {
+        "file": "File:Sprite_Prototype_Railgun_-_Ahhh.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/f/fd/Sprite_Prototype_Railgun_-_Ahhh.png/revision/latest?cb=20260624090144",
+        "kind": "sprite"
+      },
+      "weapon_060_s_1": {
+        "file": "File:Sprite_Pioneer_-_Nexus.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/d/d9/Sprite_Pioneer_-_Nexus.png/revision/latest?cb=20260524185726",
+        "kind": "sprite"
+      },
+      "weapon_061_s_1": {
+        "file": "File:Sprite_Blind_Missile_Battery_-_Melta.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/5/56/Sprite_Blind_Missile_Battery_-_Melta.png/revision/latest?cb=20260525092409",
+        "kind": "sprite"
+      },
+      "weapon_072_s_1": {
+        "file": "File:Sprite_Pitchfork_-_Autumntine.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/1/13/Sprite_Pitchfork_-_Autumntine.png/revision/latest?cb=20260525093201",
+        "kind": "sprite"
+      },
+      "weapon_076_s_1": {
+        "file": "File:Sprite_Trident_-_Tidecleave.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/1/18/Sprite_Trident_-_Tidecleave.png/revision/latest?cb=20260525093615",
+        "kind": "sprite"
+      },
+      "weapon_083_s_1": {
+        "file": "File:Sprite_Hunter_Bow_-_Malison.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/4/4f/Sprite_Hunter_Bow_-_Malison.png/revision/latest?cb=20260525094553",
+        "kind": "sprite"
+      },
+      "weapon_084_s_1": {
+        "file": "File:Sprite_Crystal_Bow_-_Agate.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/e/ef/Sprite_Crystal_Bow_-_Agate.png/revision/latest?cb=20260525100104",
+        "kind": "sprite"
+      },
+      "weapon_089_s_1": {
+        "file": "File:Sprite_Magic_Bow_-_Fantastring.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/2/2a/Sprite_Magic_Bow_-_Fantastring.png/revision/latest?cb=20260525134725",
+        "kind": "sprite"
+      },
+      "weapon_093_s_1": {
+        "file": "File:Sprite_Fish_-_Fintastic.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/34/Sprite_Fish_-_Fintastic.png/revision/latest?cb=20260524145011",
+        "kind": "sprite"
+      },
+      "weapon_094_s_1": {
+        "file": "File:Sprite_Laser_Fish_-_Inkredible.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/e/eb/Sprite_Laser_Fish_-_Inkredible.png/revision/latest?cb=20260525160444",
+        "kind": "sprite"
+      },
+      "weapon_095_s_1": {
+        "file": "File:Sprite_Shield_-_Pulse_Matrix.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/3c/Sprite_Shield_-_Pulse_Matrix.gif/revision/latest?cb=20260525161623",
+        "kind": "sprite"
+      },
+      "weapon_096_s_1": {
+        "file": "File:Sprite_Basketball_-_Limited_Edition.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/f/f7/Sprite_Basketball_-_Limited_Edition.png/revision/latest?cb=20260525162319",
+        "kind": "sprite"
+      },
+      "weapon_097_s_1": {
+        "file": "File:Sprite_Football_-_Appless.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/1/10/Sprite_Football_-_Appless.png/revision/latest?cb=20260525162706",
+        "kind": "sprite"
+      },
+      "weapon_099_s_1": {
+        "file": "File:Sprite_Meat_-_Tomahawk_Steak.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/d/d8/Sprite_Meat_-_Tomahawk_Steak.png/revision/latest?cb=20260525165833",
+        "kind": "sprite"
+      },
+      "weapon_105_s_1": {
+        "file": "File:Sprite_Triple_Crossbow_-_Redfall.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/4/43/Sprite_Triple_Crossbow_-_Redfall.png/revision/latest?cb=20260526054820",
+        "kind": "sprite"
+      },
+      "weapon_109_s_1": {
+        "file": "File:Sprite_Horn_-_Silverwave.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/2/28/Sprite_Horn_-_Silverwave.png/revision/latest?cb=20260526061003",
+        "kind": "sprite"
+      },
+      "weapon_111_s_1": {
+        "file": "File:Sprite_Bazooka_-_Pyroblast.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/1/12/Sprite_Bazooka_-_Pyroblast.png/revision/latest?cb=20250429084805",
+        "kind": "sprite"
+      },
+      "weapon_114_s_1": {
+        "file": "File:Sprite_Staff_of_Thunder_-_Luminarc.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/34/Sprite_Staff_of_Thunder_-_Luminarc.png/revision/latest?cb=20260526062754",
+        "kind": "sprite"
+      },
+      "weapon_115_s_1": {
+        "file": "File:Sprite_Staff_of_Nature_-_Evergold.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/2/2e/Sprite_Staff_of_Nature_-_Evergold.png/revision/latest?cb=20260526064143",
+        "kind": "sprite"
+      },
+      "weapon_120_s_1": {
+        "file": "File:Sprite_Caliburn_-_Demonlord's_Oath.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/82/Sprite_Caliburn_-_Demonlord%27s_Oath.png/revision/latest?cb=20260526064748",
+        "kind": "sprite"
+      },
+      "weapon_122_s_1": {
+        "file": "File:Sprite_Snow_Ape's_Longbow_-_Deus_Ex_Machina.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/c/c9/Sprite_Snow_Ape%27s_Longbow_-_Deus_Ex_Machina.png/revision/latest?cb=20260525140719",
+        "kind": "sprite"
+      },
+      "weapon_125_s_1": {
+        "file": "File:Sprite_Blowpipe_-_Coral_Cobra.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/e/e5/Sprite_Blowpipe_-_Coral_Cobra.png/revision/latest?cb=20260526072636",
+        "kind": "sprite"
+      },
+      "weapon_127_s_1": {
+        "file": "File:Sprite_Crystal_Crab's_Katana_-_Doomflame.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/a/ac/Sprite_Crystal_Crab%27s_Katana_-_Doomflame.png/revision/latest?cb=20260526073333",
+        "kind": "sprite"
+      },
+      "weapon_128_s_1": {
+        "file": "File:Sprite_Dragon_Bros'_Sniper_Rifle_-_Wyrmfang.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b7/Sprite_Dragon_Bros%27_Sniper_Rifle_-_Wyrmfang.gif/revision/latest?cb=20260526074955",
+        "kind": "sprite"
+      },
+      "weapon_129_s_1": {
+        "file": "File:Sprite_Red_Dragon_-_Ignisteel.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/d/d9/Sprite_Red_Dragon_-_Ignisteel.png/revision/latest?cb=20260526075726",
+        "kind": "sprite"
+      },
+      "weapon_129_s_2": {
+        "file": "File:Sprite_Red_Dragon_-_Ignisteel.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/d/d9/Sprite_Red_Dragon_-_Ignisteel.png/revision/latest?cb=20260526075726",
+        "kind": "sprite"
+      },
+      "weapon_131_s_1": {
+        "file": "File:Sprite_Sandworm_-_Nihility_Nadir.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/c/c7/Sprite_Sandworm_-_Nihility_Nadir.gif/revision/latest?cb=20260605082918",
+        "kind": "sprite"
+      },
+      "weapon_132_s_1": {
+        "file": "File:Sprite_Varkolyn_Assault_Rifle_-_Chaos_Covenant.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/9/99/Sprite_Varkolyn_Assault_Rifle_-_Chaos_Covenant.gif/revision/latest?cb=20260526083311",
+        "kind": "sprite"
+      },
+      "weapon_135_s_1": {
+        "file": "File:Sprite_One_Punch_-_Oblivium.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/2/2c/Sprite_One_Punch_-_Oblivium.gif/revision/latest?cb=20251101090926",
+        "kind": "sprite"
+      },
+      "weapon_139_s_1": {
+        "file": "File:Sprite_Assault_Shotgun_-_Emberblast.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/4/44/Sprite_Assault_Shotgun_-_Emberblast.png/revision/latest?cb=20260526093711",
+        "kind": "sprite"
+      },
+      "weapon_140_s_1": {
+        "file": "File:Sprite_Cherry_Blossom_-_Phantasy.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/5/55/Sprite_Cherry_Blossom_-_Phantasy.png/revision/latest?cb=20260526094357",
+        "kind": "sprite"
+      },
+      "weapon_141_s_1": {
+        "file": "File:Sprite_Bomber_-_Greenfiend.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/e/ed/Sprite_Bomber_-_Greenfiend.png/revision/latest?cb=20260526101016",
+        "kind": "sprite"
+      },
+      "weapon_154_s_1": {
+        "file": "File:Sprite_Jumper_-_Crimson_Comet.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/38/Sprite_Jumper_-_Crimson_Comet.png/revision/latest?cb=20260526122207",
+        "kind": "sprite"
+      },
+      "weapon_156_s_1": {
+        "file": "File:Sprite_Webber_-_Violetveil.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/3a/Sprite_Webber_-_Violetveil.png/revision/latest?cb=20260526122552",
+        "kind": "sprite"
+      },
+      "weapon_171_s_1": {
+        "file": "File:Sprite_Paper_Slip_-_Talisman.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/6/66/Sprite_Paper_Slip_-_Talisman.png/revision/latest?cb=20260624093757",
+        "kind": "sprite"
+      },
+      "weapon_177_s_1": {
+        "file": "File:Sprite_Carrot_-_Chunky.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/36/Sprite_Carrot_-_Chunky.png/revision/latest?cb=20260531080645",
+        "kind": "sprite"
+      },
+      "weapon_179_s_1": {
+        "file": "File:Sprite_SMG_M3_-_Steelguard.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/e/e8/Sprite_SMG_M3_-_Steelguard.png/revision/latest?cb=20260531081415",
+        "kind": "sprite"
+      },
+      "weapon_181_s_1": {
+        "file": "File:Sprite_Assault_Rifle_Pro+_-_Onyx_Tempest.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/5/57/Sprite_Assault_Rifle_Pro%2B_-_Onyx_Tempest.png/revision/latest?cb=20260531083726",
+        "kind": "sprite"
+      },
+      "weapon_183_s_1": {
+        "file": "File:Sprite_Grenade_Pistol_-_Scarletine.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/c/cc/Sprite_Grenade_Pistol_-_Scarletine.png/revision/latest?cb=20260531173006",
+        "kind": "sprite"
+      },
+      "weapon_195_s_1": {
+        "file": "File:Sprite_Trekking_Pole_-_Viridian.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b5/Sprite_Trekking_Pole_-_Viridian.png/revision/latest?cb=20260525163239",
+        "kind": "sprite"
+      },
+      "weapon_197_s_1": {
+        "file": "File:Sprite_Long-handled_Axe_-_Larimar.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/3d/Sprite_Long-handled_Axe_-_Larimar.png/revision/latest?cb=20260601075908",
+        "kind": "sprite"
+      },
+      "weapon_200_s_1": {
+        "file": "File:Sprite_Laser_Therapy_-_Amethyst.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/ba/Sprite_Laser_Therapy_-_Amethyst.png/revision/latest?cb=20260601080606",
+        "kind": "sprite"
+      },
+      "weapon_207_s_1": {
+        "file": "File:Sprite_Heavy_Hunter_Axe_-_Frostedge.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/e/e2/Sprite_Heavy_Hunter_Axe_-_Frostedge.png/revision/latest?cb=20260601082336",
+        "kind": "sprite"
+      },
+      "weapon_210_s_1": {
+        "file": "File:Sprite_Tidal_Staff_-_Corallure.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b6/Sprite_Tidal_Staff_-_Corallure.png/revision/latest?cb=20260601083225",
+        "kind": "sprite"
+      },
+      "weapon_216_s_1": {
+        "file": "File:Sprite_Bayonet_Rifle_-_Syringe.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/7/7a/Sprite_Bayonet_Rifle_-_Syringe.png/revision/latest?cb=20260624092120",
+        "kind": "sprite"
+      },
+      "weapon_220_s_1": {
+        "file": "File:Sprite_Explosive_Crossbow_-_Nailshot.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/31/Sprite_Explosive_Crossbow_-_Nailshot.png/revision/latest?cb=20260601085712",
+        "kind": "sprite"
+      },
+      "weapon_223_s_1": {
+        "file": "File:Sprite_Green_Basin_-_Nonburger.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b1/Sprite_Green_Basin_-_Nonburger.png/revision/latest?cb=20260601090558",
+        "kind": "sprite"
+      },
+      "weapon_223_s_2": {
+        "file": "File:Sprite_Green_Basin_-_Nonburger_buff_hat.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/1/17/Sprite_Green_Basin_-_Nonburger_buff_hat.png/revision/latest?cb=20260601090633",
+        "kind": "sprite"
+      },
+      "weapon_223_s_3": {
+        "file": "File:Sprite_Green_Basin_-_Reindeer_Antler.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/1/17/Sprite_Green_Basin_-_Reindeer_Antler.png/revision/latest?cb=20260601090620",
+        "kind": "sprite"
+      },
+      "weapon_224_s_1": {
+        "file": "File:Sprite_Electric_Ninja_Stars_-_Raiden.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/8/85/Sprite_Electric_Ninja_Stars_-_Raiden.png/revision/latest?cb=20260524163734",
+        "kind": "sprite"
+      },
+      "weapon_231_s_1": {
+        "file": "File:Sprite_Groundwater_-_Jungleblaze.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/a/ad/Sprite_Groundwater_-_Jungleblaze.png/revision/latest?cb=20250429071323",
+        "kind": "sprite"
+      },
+      "weapon_233_s_1": {
+        "file": "File:Sprite_Rainbow_Horse_-_Starshine.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/7/71/Sprite_Rainbow_Horse_-_Starshine.png/revision/latest?cb=20260601111223",
+        "kind": "sprite"
+      },
+      "weapon_243_s_1": {
+        "file": "File:Sprite_Grand_Wizard's_Old_Staff_-_Turquoise.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/6/69/Sprite_Grand_Wizard%27s_Old_Staff_-_Turquoise.png/revision/latest?cb=20260601113944",
+        "kind": "sprite"
+      },
+      "weapon_260_s_1": {
+        "file": "File:Sprite_Brownian_Coilgun_-_Thunderclap.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/30/Sprite_Brownian_Coilgun_-_Thunderclap.png/revision/latest?cb=20260601151617",
+        "kind": "sprite"
+      },
+      "weapon_270_s_1": {
+        "file": "File:Sprite_Bayonet_in_a_Gourd_-_Everforge.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b2/Sprite_Bayonet_in_a_Gourd_-_Everforge.png/revision/latest?cb=20260902083436",
+        "kind": "sprite"
+      },
+      "weapon_274_s_1": {
+        "file": "File:Sprite_Fist_of_Heaven_-_Zero_Protocol.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/6/63/Sprite_Fist_of_Heaven_-_Zero_Protocol.png/revision/latest?cb=20260602092723",
+        "kind": "sprite"
+      },
+      "weapon_275_s_1": {
+        "file": "File:Sprite_Sweet_Talk_-_Gatorbite.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/5/52/Sprite_Sweet_Talk_-_Gatorbite.png/revision/latest?cb=20260602093442",
+        "kind": "sprite"
+      },
+      "weapon_278_s_1": {
+        "file": "File:Sprite_Electric_Therapy_-_Sapphire.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/f/fd/Sprite_Electric_Therapy_-_Sapphire.png/revision/latest?cb=20260526070052",
+        "kind": "sprite"
+      },
+      "weapon_302_s_1": {
+        "file": "File:Sprite_Snow_Fox_XXL_-_Flarefox.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/3a/Sprite_Snow_Fox_XXL_-_Flarefox.png/revision/latest?cb=20260524173418",
+        "kind": "sprite"
+      },
+      "weapon_309_s_1": {
+        "file": "File:Sprite_Quantum_Ninja_Stars_-_Fusion_Vortex.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/f/f1/Sprite_Quantum_Ninja_Stars_-_Fusion_Vortex.png/revision/latest?cb=20260604152419",
+        "kind": "sprite"
+      },
+      "weapon_310_s_1": {
+        "file": "File:Sprite_Mo_Dao_-_Felblade.gif",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/30/Sprite_Mo_Dao_-_Felblade.gif/revision/latest?cb=20260604154314",
+        "kind": "sprite"
+      },
+      "weapon_310_s_2": {
+        "file": "File:Sprite_Mo_Dao_-_Felblade_crescent.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/5/55/Sprite_Mo_Dao_-_Felblade_crescent.png/revision/latest?cb=20260822040334",
+        "kind": "sprite"
+      },
+      "weapon_314_s_1": {
+        "file": "File:Sprite_Salamander_-_Gaze_of_Thunder.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/4/49/Sprite_Salamander_-_Gaze_of_Thunder.png/revision/latest?cb=20260604160258",
+        "kind": "sprite"
+      },
+      "weapon_315_s_1": {
+        "file": "File:Sprite_Super_Shotgun_-_Neonburst.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/6/69/Sprite_Super_Shotgun_-_Neonburst.png/revision/latest?cb=20260604175554",
+        "kind": "sprite"
+      },
+      "weapon_316_s_1": {
+        "file": "File:Sprite_Ballista_-_Glintgear.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/c/cd/Sprite_Ballista_-_Glintgear.png/revision/latest?cb=20250429151818",
+        "kind": "sprite"
+      },
+      "weapon_317_s_1": {
+        "file": "File:Sprite_Whisper_of_Dark_-_Flamevoid.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/b8/Sprite_Whisper_of_Dark_-_Flamevoid.png/revision/latest?cb=20250613042501",
+        "kind": "sprite"
+      },
+      "weapon_323_s_1": {
+        "file": "File:Sprite_Breath_of_Hades_-_Dirgemourne.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/3e/Sprite_Breath_of_Hades_-_Dirgemourne.png/revision/latest?cb=20260801042212",
+        "kind": "sprite"
+      },
+      "weapon_330_s_1": {
+        "file": "File:Sprite_Pulse_-_Flare_Flux.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/c/c1/Sprite_Pulse_-_Flare_Flux.png/revision/latest?cb=20260614082639",
+        "kind": "sprite"
+      },
+      "weapon_343_s_1": {
+        "file": "File:Sprite_Laser_Rain_-_Blazefall.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/f/ff/Sprite_Laser_Rain_-_Blazefall.png/revision/latest?cb=20260525103254",
+        "kind": "sprite"
+      },
+      "weapon_345_s_1": {
+        "file": "File:Sprite_Xuan_Ming_-_Wingflare.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/5/53/Sprite_Xuan_Ming_-_Wingflare.png/revision/latest?cb=20260615083339",
+        "kind": "sprite"
+      },
+      "weapon_346_s_1": {
+        "file": "File:Sprite_Portable_Bomber_-_AE86.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/e/e3/Sprite_Portable_Bomber_-_AE86.png/revision/latest?cb=20260616113842",
+        "kind": "sprite"
+      },
+      "weapon_361_s_1": {
+        "file": "File:Sprite_Serenity_-_Vindicator.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/30/Sprite_Serenity_-_Vindicator.png/revision/latest?cb=20260616141116",
+        "kind": "sprite"
+      },
+      "weapon_365_s_1": {
+        "file": "File:Sprite_\"Lollipop\"_-_Candyhood.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/a/a5/Sprite_%22Lollipop%22_-_Candyhood.png/revision/latest?cb=20260616141514",
+        "kind": "sprite"
+      },
+      "weapon_371_s_1": {
+        "file": "File:Sprite_Buccaneer_Captain's_Naval_Cannon_-_Sabletide.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/3e/Sprite_Buccaneer_Captain%27s_Naval_Cannon_-_Sabletide.png/revision/latest?cb=20260617134615",
+        "kind": "sprite"
+      },
+      "weapon_376_s_1": {
+        "file": "File:Sprite_40m_Long_Long_Blade_-_Handmade.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/32/Sprite_40m_Long_Long_Blade_-_Handmade.png/revision/latest?cb=20260618164227",
+        "kind": "sprite"
+      },
+      "weapon_377_s_1": {
+        "file": "File:Sprite_Gatling_Gun_-_Voltflow.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/f/f8/Sprite_Gatling_Gun_-_Voltflow.png/revision/latest?cb=20260524181245",
+        "kind": "sprite"
+      },
+      "weapon_412_s_1": {
+        "file": "File:Sprite_Gomoku_Board_-_Skillpower.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/b/bd/Sprite_Gomoku_Board_-_Skillpower.png/revision/latest?cb=20260621104147",
+        "kind": "sprite"
+      },
+      "weapon_shower_s_1": {
+        "file": "File:Sprite_Watering_Can_-_Cerulean.png",
+        "url": "https://static.wikia.nocookie.net/soul-knight/images/3/36/Sprite_Watering_Can_-_Cerulean.png/revision/latest?cb=20250815035602",
         "kind": "sprite"
       }
     }
