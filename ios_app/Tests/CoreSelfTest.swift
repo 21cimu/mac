@@ -500,6 +500,83 @@ struct CoreSelfTest {
             expect(GameSaveEngine.initialPresets(for: re2).allWeaponSkins == true, "initialPresets detects allWeaponSkins")
         }
 
+        // 6. Test Season Coin edit + cumulativeCoinCount & gainedCoinInSeason consistency sync
+        do {
+            let sUID = "55443322"
+            let sGame: [String: Any] = [
+                "gems": 1000,
+                "heroUnlock": ["Knight": true],
+                "heroLevel": ["Knight": 5],
+                "heroSkillUnlock": ["Knight": [["Key": 0, "Value": true]]],
+                "skinLock": ["Knight": [["Key": 0, "Value": 1]]],
+                "petUnlock": ["Cat": true],
+            ]
+            let sSeason: [String: Any] = [
+                "coin": 2824,
+                "gainedCoinToday": 31,
+                "gainedCoinThisWeek": 31,
+                "cumulativeCoinCount": 26304,
+                "gainedCoinInSeason": ["Escape": 26304],
+            ]
+            let sPlist: [String: Any] = [
+                "last_chilly_uid": sUID,
+                "OpenRijTest_\(sUID)": 1,
+            ]
+            let z1w = ZipWriter()
+            try z1w.add(name: "game.data", data: try SaveCrypto.encryptGameData(sGame))
+            try z1w.add(name: "season_data_\(sUID)_.data.new", data: try SaveCrypto.encryptShard(sSeason, filename: "season_data_\(sUID)_.data.new"))
+            let z1b = z1w.finalize()
+            let z2w = ZipWriter()
+            let plb = try PropertyListSerialization.data(fromPropertyList: sPlist, format: .binary, options: 0)
+            try z2w.add(name: "Preferences/com.ChillyRoom.DungeonShooter.plist", data: plb)
+            let z2b = z2w.finalize()
+            let mf: [String: Any] = [
+                "fileCount": 3,
+                "files": [
+                    ["path": "Documents/game.data", "size": 1],
+                    ["path": "Documents/season_data_\(sUID)_.data.new", "size": 1],
+                    ["path": "Library/Preferences/com.ChillyRoom.DungeonShooter.plist", "size": plb.count],
+                ],
+                "innerArchives": [
+                    ["name": "1.zip", "root": "Documents", "size": z1b.count, "sha256": ""],
+                    ["name": "2.zip", "root": "Library", "size": z2b.count, "sha256": ""],
+                ],
+            ]
+            let outW = ZipWriter()
+            try outW.add(name: "manifest.json", data: try JSONSerialization.data(withJSONObject: mf))
+            try outW.add(name: "1.zip", data: z1b, compress: false)
+            try outW.add(name: "2.zip", data: z2b, compress: false)
+            let sSession = try GameSaveEngine.load(archiveData: outW.finalize(), fileName: "season.gamesave", weaponSkinsCatalog: cat.weaponSkins)
+            expect(sSession.seasonLoaded == true, "season_data loaded")
+            expect(sSession.seasonCoin == 2824, "seasonCoin == 2824")
+
+            let initP = GameSaveEngine.initialPresets(for: sSession)
+            let sPatch = try GameSaveEngine.applyAndExport(
+                session: sSession,
+                presets: initP,
+                initialPresets: initP,
+                editedHeroes: sSession.heroes,
+                editedPets: sSession.pets,
+                editedMaterials: sSession.materials,
+                editedSeeds: sSession.seeds,
+                editedBlueprints: sSession.blueprints,
+                editedItemUnlock: sSession.itemUnlock,
+                editedPlants: sSession.plants,
+                editedRoomLevels: sSession.roomLevels,
+                editedWeaponUsed: sSession.weaponUsedTimes,
+                editedWeaponSkins: sSession.weaponSkins,
+                editedSeasonCoin: 50000
+            )
+            let sRe = try GameSaveEngine.load(archiveData: sPatch.data, fileName: sPatch.suggestedFileName, weaponSkinsCatalog: cat.weaponSkins)
+            expect(sRe.seasonCoin == 50000, "seasonCoin updated to 50000")
+            let expectedCum = 26304 + (50000 - 2824)
+            expect(SaveCrypto.intValue(sRe.seasonDict?["cumulativeCoinCount"]) == expectedCum, "cumulativeCoinCount synced (\(expectedCum))")
+            let gainedEsc = (sRe.seasonDict?["gainedCoinInSeason"] as? [String: Any]).flatMap { SaveCrypto.intValue($0["Escape"]) }
+            expect(gainedEsc == expectedCum, "gainedCoinInSeason.Escape synced (\(expectedCum))")
+            expect(SaveCrypto.intValue(sRe.seasonDict?["gainedCoinToday"]) == 31, "gainedCoinToday preserved unchanged (31)")
+            expect(SaveCrypto.intValue(sRe.seasonDict?["gainedCoinThisWeek"]) == 31, "gainedCoinThisWeek preserved unchanged (31)")
+        }
+
         print("ALL SWIFT CORE TESTS PASSED!")
     }
 }

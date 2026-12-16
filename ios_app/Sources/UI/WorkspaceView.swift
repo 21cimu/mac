@@ -3,6 +3,7 @@ import SwiftUI
 public struct WorkspaceView: View {
     @ObservedObject var vm: EditorViewModel
     let onPickFile: () -> Void
+    @State private var showSeasonCoinSheet: Bool = false
 
     public var body: some View {
         NavigationStack {
@@ -16,6 +17,9 @@ public struct WorkspaceView: View {
                         }
                         if let s = vm.session {
                             metricsGrid(s)
+                            if s.seasonLoaded {
+                                seasonCoinCard(s)
+                            }
                             presetsCard(s)
                             exportCard
                         } else {
@@ -35,6 +39,21 @@ public struct WorkspaceView: View {
                         Label("打开包", systemImage: "folder.badge.plus")
                     }
                 }
+            }
+            .sheet(isPresented: $showSeasonCoinSheet) {
+                QuantityEditorSheet(
+                    title: "赛季币",
+                    rawKey: "season_data.coin",
+                    initialValue: vm.seasonCoin,
+                    iconURL: nil,
+                    fallbackSystemImage: "dollarsign.circle.fill",
+                    maxValue: GameSaveEngine.maxSeasonCoin,
+                    quickValues: [10000, 50000, 99999, 200000]
+                ) { newVal in
+                    vm.seasonCoin = newVal
+                    vm.hapticLight()
+                }
+                .presentationDetents([.medium])
             }
         }
     }
@@ -123,6 +142,77 @@ public struct WorkspaceView: View {
             GlassMetricPill(title: "材料 / 蓝图", value: "\(vm.materials.count) / \(vm.blueprints.values.filter { $0 }.count)", icon: "shippingbox.fill", tint: Color.blue)
             GlassMetricPill(title: "宝石（只读）", value: s.gemsGame.map(String.init) ?? "—", icon: "diamond.fill", tint: Color.cyan)
         }
+    }
+
+    @ViewBuilder
+    private func seasonCoinCard(_ s: LoadedSaveSession) -> some View {
+        let changed = (vm.seasonCoin != s.seasonCoin)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(GlassPalette.warmAmber.opacity(0.18))
+                        .frame(width: 42, height: 42)
+                    Image(systemName: "dollarsign.circle.fill")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(GlassPalette.warmAmber)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text("赛季币")
+                            .font(.headline)
+                        if changed {
+                            GlassBadge("\(s.seasonCoin) → \(vm.seasonCoin)", tint: GlassPalette.okGreen)
+                        } else {
+                            GlassBadge("\(vm.seasonCoin)", tint: GlassPalette.warmAmber)
+                        }
+                    }
+                    Text("同步历史累计且保持今日/本周获取量原值不变，建议 ≤10 万并先断网核对")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Button {
+                    showSeasonCoinSheet = true
+                } label: {
+                    Label("自定义", systemImage: "pencil")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(LiquidGlassButtonStyle(prominent: false, tint: GlassPalette.warmAmber))
+            }
+
+            HStack(spacing: 8) {
+                seasonQuickButton("+1万") {
+                    vm.seasonCoin = min(GameSaveEngine.maxSeasonCoin, vm.seasonCoin + 10_000)
+                    vm.hapticLight()
+                }
+                seasonQuickButton("50000") {
+                    vm.seasonCoin = 50_000
+                    vm.hapticLight()
+                }
+                seasonQuickButton("99999") {
+                    vm.seasonCoin = 99_999
+                    vm.hapticLight()
+                }
+                if changed {
+                    seasonQuickButton("还原") {
+                        vm.seasonCoin = s.seasonCoin
+                        vm.hapticLight()
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .liquidGlassCard(cornerRadius: 22, tint: GlassPalette.warmAmber)
+    }
+
+    private func seasonQuickButton(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(LiquidGlassButtonStyle(prominent: false, tint: GlassPalette.warmAmber))
     }
 
     @ViewBuilder

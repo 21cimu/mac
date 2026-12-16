@@ -113,11 +113,13 @@ public struct LoadedSaveSession {
     public let bpDict: [String: Any]?
     public let statDict: [String: Any]?
     public let weaponEvoDict: [String: Any]?
+    public let seasonDict: [String: Any]?
 
     public let itemSourceName: String?
     public let bpSourceName: String?
     public let statSourceName: String?
     public let weaponEvoSourceName: String?
+    public let seasonSourceName: String?
     public let inner1Names: Set<String>
 
     // UI 可编辑初始状态
@@ -132,7 +134,12 @@ public struct LoadedSaveSession {
     public let roomLevels: [String: Int]
     public let weaponUsedTimes: [String: Int]
     public let weaponSkins: [WeaponSkinState]
+    public let seasonCoin: Int
     public let battlePass: BattlePassInfo
+
+    public var seasonLoaded: Bool {
+        seasonDict != nil
+    }
 }
 
 public struct PatchOutput {
@@ -158,6 +165,7 @@ public enum GameSaveEngine {
     public static let defaultRoomKeys: [String] = ["Chest", "Safe", "Book", "Planet", "CatFood"]
     public static let plantPotSlots: [Int] = [3, 4, 5, 6, 7]
     public static let maxQuantity: Int = 99_999
+    public static let maxSeasonCoin: Int = 999_999
 
     public static func isEncodedQuantity(_ v: Int) -> Bool {
         v >= 9_990 && v <= 10_020
@@ -233,6 +241,7 @@ public enum GameSaveEngine {
         let (bpName, bpDict) = try loadShard(inner: inner1, dtype: "bp_data", uid: uid, preferNew: useRijNew)
         let (statName, statDict) = try loadShard(inner: inner1, dtype: "statistic", uid: uid, preferNew: useRijNew)
         let (weaponEvoName, weaponEvoDict) = try loadShard(inner: inner1, dtype: "weapon_evolution_data", uid: uid, preferNew: useRijNew)
+        let (seasonName, seasonDict) = try loadShard(inner: inner1, dtype: "season_data", uid: uid, preferNew: useRijNew)
 
         // 5. Build editable models
         let heroes = buildHeroes(gameDict: gameDict)
@@ -245,6 +254,7 @@ public enum GameSaveEngine {
         let roomLevels = extractRoomLevels(gameDict: gameDict)
         let weaponUsedTimes = extractWeaponUsedTimes(statDict: statDict)
         let weaponSkins = buildWeaponSkins(weaponEvoDict: weaponEvoDict, catalog: weaponSkinsCatalog)
+        let seasonCoin = SaveCrypto.intValue(seasonDict?["coin"]) ?? 0
         let bpInfo = extractBattlePass(bpDict: bpDict)
 
         let gemsGame = SaveCrypto.intValue(gameDict["gems"])
@@ -285,10 +295,12 @@ public enum GameSaveEngine {
             bpDict: bpDict,
             statDict: statDict,
             weaponEvoDict: weaponEvoDict,
+            seasonDict: seasonDict,
             itemSourceName: itemName,
             bpSourceName: bpName,
             statSourceName: statName,
             weaponEvoSourceName: weaponEvoName,
+            seasonSourceName: seasonName,
             inner1Names: inner1Names,
             heroes: heroes,
             pets: pets,
@@ -301,6 +313,7 @@ public enum GameSaveEngine {
             roomLevels: roomLevels,
             weaponUsedTimes: weaponUsedTimes,
             weaponSkins: weaponSkins,
+            seasonCoin: seasonCoin,
             battlePass: bpInfo
         )
     }
@@ -335,7 +348,8 @@ public enum GameSaveEngine {
         editedPlants: [PlantSlot],
         editedRoomLevels: [String: Int],
         editedWeaponUsed: [String: Int],
-        editedWeaponSkins: [WeaponSkinState] = []
+        editedWeaponSkins: [WeaponSkinState] = [],
+        editedSeasonCoin: Int? = nil
     ) throws -> PatchOutput {
         let basePresets = initialPresets ?? Self.initialPresets(for: session)
         var game = session.gameDict
@@ -344,6 +358,7 @@ public enum GameSaveEngine {
         var bp = session.bpDict
         var stat = session.statDict
         var weaponEvo = session.weaponEvoDict
+        var season = session.seasonDict
 
         var gameDirty = false
         var plistDirty = false
@@ -351,6 +366,7 @@ public enum GameSaveEngine {
         var bpDirty = false
         var statDirty = false
         var weaponEvoDirty = false
+        var seasonDirty = false
         var log: [String] = ["开始处理存档：\(session.fileName)（UID \(session.displayUID)）"]
         if session.isAppleLogin {
             log.append("  Apple 存档前缀：\(session.uid)")
@@ -784,6 +800,37 @@ public enum GameSaveEngine {
             }
         }
 
+        // 7c. Season Coin (season_data)
+        if let rawNewCoin = editedSeasonCoin, var sd = season {
+            let clamped = max(0, min(maxSeasonCoin, rawNewCoin))
+            if clamped != session.seasonCoin {
+                let delta = clamped - session.seasonCoin
+                sd["coin"] = clamped
+                if delta > 0 {
+                    let oldCum = SaveCrypto.intValue(sd["cumulativeCoinCount"]) ?? 0
+                    sd["cumulativeCoinCount"] = max(clamped, oldCum + delta)
+                    if var gainedMap = sd["gainedCoinInSeason"] as? [String: Any], !gainedMap.isEmpty {
+                        let targetKey: String = {
+                            if gainedMap["Escape"] != nil { return "Escape" }
+                            return gainedMap.keys.sorted().last ?? "Escape"
+                        }()
+                        let curVal = SaveCrypto.intValue(gainedMap[targetKey]) ?? 0
+                        gainedMap[targetKey] = curVal + delta
+                        sd["gainedCoinInSeason"] = gainedMap
+                    }
+                }
+                // 注意：严格保留 gainedCoinToday / gainedCoinThisWeek 原值不变，避免突破每周赛季币获取上限触发异常
+                if let wk = SaveCrypto.intValue(sd["gainedCoinThisWeek"]),
+                   let td = SaveCrypto.intValue(sd["gainedCoinToday"]),
+                   wk < td {
+                    sd["gainedCoinThisWeek"] = td
+                }
+                season = sd
+                seasonDirty = true
+                log.append("✓ 赛季币已修改：\(session.seasonCoin) → \(clamped)（累计获取已同步，本周获取保持原值不变）")
+            }
+        }
+
         // 8. Encode modified files for 1.zip & 2.zip
         var replace1: [String: Data] = [:]
         var replace2: [String: Data] = [:]
@@ -802,6 +849,9 @@ public enum GameSaveEngine {
         }
         if weaponEvoDirty, let weData = weaponEvo {
             try emitShardVariants(dict: weData, dtype: "weapon_evolution_data", uid: session.uid, useRijNew: session.useRijNew, existing: session.inner1Names, into: &replace1)
+        }
+        if seasonDirty, let sd = season {
+            try emitShardVariants(dict: sd, dtype: "season_data", uid: session.uid, useRijNew: session.useRijNew, existing: session.inner1Names, into: &replace1)
         }
         if plistDirty {
             let plistBytes = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)

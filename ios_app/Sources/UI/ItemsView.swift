@@ -201,6 +201,8 @@ public struct QuantityEditorSheet: View {
     let initialValue: Int
     let iconURL: URL?
     let fallbackSystemImage: String
+    let maxValue: Int
+    let quickValues: [Int]
     let onSave: (Int) -> Void
 
     @State private var textValue: String = ""
@@ -211,6 +213,8 @@ public struct QuantityEditorSheet: View {
         initialValue: Int,
         iconURL: URL? = nil,
         fallbackSystemImage: String = "cube.fill",
+        maxValue: Int = GameSaveEngine.maxQuantity,
+        quickValues: [Int] = [0, 999, 9999, 99999],
         onSave: @escaping (Int) -> Void
     ) {
         self.title = title
@@ -218,6 +222,8 @@ public struct QuantityEditorSheet: View {
         self.initialValue = initialValue
         self.iconURL = iconURL
         self.fallbackSystemImage = fallbackSystemImage
+        self.maxValue = maxValue
+        self.quickValues = quickValues
         self.onSave = onSave
         _textValue = State(initialValue: String(initialValue))
     }
@@ -245,23 +251,22 @@ public struct QuantityEditorSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    TextField("输入数量 (0 ~ 99999)", text: $textValue)
+                    TextField("输入数量 (0 ~ \(maxValue))", text: $textValue)
                         .keyboardType(.numberPad)
                         .font(.title2.monospacedDigit().weight(.semibold))
                         .padding(14)
                         .liquidGlassCard(cornerRadius: 16)
 
                     HStack(spacing: 10) {
-                        quickBtn("0", 0)
-                        quickBtn("999", 999)
-                        quickBtn("9999", 9999)
-                        quickBtn("99999", 99999)
+                        ForEach(quickValues, id: \.self) { val in
+                            quickBtn("\(val)", val)
+                        }
                     }
 
                     Spacer()
 
                     Button {
-                        let v = max(0, min(GameSaveEngine.maxQuantity, Int(textValue) ?? initialValue))
+                        let v = max(0, min(maxValue, Int(textValue) ?? initialValue))
                         onSave(v)
                         dismiss()
                     } label: {

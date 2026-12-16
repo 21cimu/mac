@@ -46,6 +46,7 @@ public final class EditorViewModel: ObservableObject {
     @Published public var roomLevels: [String: Int] = [:]
     @Published public var weaponUsedTimes: [String: Int] = [:]
     @Published public var weaponSkins: [WeaponSkinState] = []
+    @Published public var seasonCoin: Int = 0
 
     // 导出、日志与历史时间线
     @Published public var logs: [String] = []
@@ -135,6 +136,7 @@ public final class EditorViewModel: ObservableObject {
         roomLevels = s.roomLevels
         weaponUsedTimes = s.weaponUsedTimes
         weaponSkins = s.weaponSkins
+        seasonCoin = s.seasonCoin
 
         let ownedWS = s.weaponSkins.reduce(0) { $0 + $1.unlockedSkins.count }
         let totalWS = s.weaponSkins.reduce(0) { $0 + $1.availableSkins.count }
@@ -143,6 +145,9 @@ public final class EditorViewModel: ObservableObject {
             "账号 UID：\(s.displayUID) · 格式：\(s.useRijNew ? "新版 .data.new" : "旧版 .data")",
             "角色 \(s.heroes.count) · 宠物 \(s.pets.count) · 材料 \(s.materials.count) · 蓝图 \(s.blueprints.count) · 武器 \(s.weaponUsedTimes.count) · 武器皮肤 \(ownedWS)/\(totalWS)",
         ]
+        if s.seasonLoaded {
+            lines.append("赛季币：\(s.seasonCoin)")
+        }
         if s.battlePass.loaded, let sid = s.battlePass.latestSeason {
             lines.append("训练补给：第\(sid)期 · Lv.\(s.battlePass.latestLevel) · \(s.battlePass.latestHasBuy ? "已开通" : "未开通")")
         }
@@ -337,6 +342,16 @@ public final class EditorViewModel: ObservableObject {
                 tint: .teal,
                 title: "清理广告视频缓存与 tmp 临时文件",
                 detail: "移除 \(s.cacheFileCount) 个缓存文件，预计释放 \(sizeStr)"
+            ))
+        }
+
+        if s.seasonLoaded && seasonCoin != s.seasonCoin {
+            items.append(ChangeTimelineItem(
+                category: "赛季币",
+                icon: "dollarsign.circle.fill",
+                tint: GlassPalette.warmAmber,
+                title: "修改赛季币",
+                detail: "\(s.seasonCoin) → \(seasonCoin)（自动同步累计获取）"
             ))
         }
 
@@ -647,6 +662,7 @@ public final class EditorViewModel: ObservableObject {
         let rl = roomLevels
         let wu = weaponUsedTimes
         let ws = weaponSkins
+        let sc: Int? = s.seasonLoaded ? seasonCoin : nil
 
         Task {
             do {
@@ -664,7 +680,8 @@ public final class EditorViewModel: ObservableObject {
                         editedPlants: pl,
                         editedRoomLevels: rl,
                         editedWeaponUsed: wu,
-                        editedWeaponSkins: ws
+                        editedWeaponSkins: ws,
+                        editedSeasonCoin: sc
                     )
                 }.value
 
