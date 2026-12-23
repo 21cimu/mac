@@ -13,6 +13,7 @@ public final class ChineseCatalog {
     public let skills: [String: [String: String]]
     public let skillRatings: [String: [String: String]]
     public let weaponSkins: [String: [String]]
+    public let weaponSkinNames: [String: String]
 
     private let heroByLower: [String: (key: String, zh: String)]
 
@@ -57,6 +58,7 @@ public final class ChineseCatalog {
         self.skills = raw["skills"] as? [String: [String: String]] ?? [:]
         self.skillRatings = raw["skill_ratings"] as? [String: [String: String]] ?? [:]
         self.weaponSkins = raw["weapon_skins"] as? [String: [String]] ?? [:]
+        self.weaponSkinNames = raw["weapon_skin_names"] as? [String: String] ?? [:]
 
         var lower: [String: (String, String)] = [:]
         for (k, v) in self.heroes {
@@ -105,10 +107,16 @@ public final class ChineseCatalog {
     }
 
     public func weaponSkinLabel(_ skinID: String) -> String {
+        let base: String
         if let idx = weaponSkinIndex(from: skinID) {
-            return "皮肤 \(idx)"
+            base = "皮肤 \(idx)"
+        } else {
+            base = skinID
         }
-        return skinID
+        if let nm = weaponSkinNames[skinID], !nm.isEmpty {
+            return "\(base) · \(nm)"
+        }
+        return base
     }
 
     public func plantCatalog() -> [(key: String, name: String)] {

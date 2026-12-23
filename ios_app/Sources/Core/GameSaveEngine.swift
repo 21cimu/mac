@@ -159,7 +159,7 @@ public enum GameSaveEngine {
         "SacaSaca", "Cat7", "Hammer", "Zongzi", "JiaoDirector", "FeatureBug",
         "CoinPig", "FireCat", "MiniSlime", "ZongziBro", "Mahhmot", "Capybara",
         "ShanghaiTower", "TrainerRobot", "FireSnowman", "ChillyGo", "Nian",
-        "CatMecha", "EscapeMonkey", "FishChipKing",
+        "CatMecha", "EscapeMonkey", "FishChipKing", "MuscleReindeer",
     ]
 
     public static let defaultRoomKeys: [String] = ["Chest", "Safe", "Book", "Planet", "CatFood"]

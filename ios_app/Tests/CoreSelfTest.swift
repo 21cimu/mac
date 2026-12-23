@@ -43,11 +43,16 @@ struct CoreSelfTest {
         expect(cat.entityName("weapon_001") == "P250手枪", "weapon_001")
         expect(cat.petName("Cat") == "阿凉", "petName Cat")
         expect(cat.petName("FishChipKing") == "鱼干之王", "petName FishChipKing")
+        expect(cat.petName("MuscleReindeer") == "肌肉驯鹿", "8.9.0 pet MuscleReindeer")
+        expect(cat.skillName(hero: "AiGirl", index: 1) == "电磁拦截矩阵", "8.9.0 AiGirl skill 2")
+        expect(cat.skinName(hero: "AiGirl", index: 10) == "冰雪诗章·伊甜", "8.9.0 skin AiGirl #10")
+        expect(cat.skinName(hero: "TrapMaster", index: 14) == "啸月·白虎", "8.9.0 skin TrapMaster #14")
+        expect(cat.skinName(hero: "Shooter", index: 10) == "绝对零度·汉斯", "8.9.0 skin Shooter #10")
         expect(cat.skinName(hero: "Knight", index: 38) == "一车面包骑士", "8.8.0 skin Knight #38")
         expect(cat.skinName(hero: "CostumePrince", index: 16) == "俺的皮套王子", "8.7.0 skin CostumePrince #16")
         expect(cat.skinName(hero: "Mage", index: 33) == "拉长石", "8.8.0 skin Mage #33")
         expect(cat.skinName(hero: "Mage", index: 34) == "法甜车", "8.8.0 skin Mage #34")
-        expect(cat.skins.values.reduce(0) { $0 + $1.count } == 802, "total 8.8.0 skins == 802")
+        expect(cat.skins.values.reduce(0) { $0 + $1.count } == 815, "total 8.9.0 skins == 815")
         expect(cat.skillRatings.values.reduce(0) { $0 + $1.count } == 105, "total 8.8.0 skill ratings == 105")
         expect(cat.skillRating(hero: "Warliege", index: 2) == "EX", "Warliege skill 3 rating EX")
         expect(cat.skillRating(hero: "CostumePrince", index: 2) == "S+", "CostumePrince skill 3 rating S+")
@@ -393,8 +398,9 @@ struct CoreSelfTest {
 
         // 5. Test Weapon Skins catalog + weapon_evolution_data round-trip (per-weapon + bulk unlock)
         do {
-            expect(cat.weaponSkins.count == 145, "weapon_skins catalog has 145 weapons")
+            expect(cat.weaponSkins.count == 148, "weapon_skins catalog has 148 weapons")
             expect(cat.weaponSkins["weapon_223"]?.count == 3, "weapon_223 has 3 skins")
+            expect(cat.weaponSkinLabel("weapon_300_s_1") == "皮肤 1 · 冠军手柄", "8.9.0 weapon skin label")
             let wsUID = "99887766"
             let wsGame: [String: Any] = [
                 "gems": 1000,
@@ -443,7 +449,7 @@ struct CoreSelfTest {
             try outW.add(name: "1.zip", data: z1b, compress: false)
             try outW.add(name: "2.zip", data: z2b, compress: false)
             let wsSession = try GameSaveEngine.load(archiveData: outW.finalize(), fileName: "ws.gamesave", weaponSkinsCatalog: cat.weaponSkins)
-            expect(wsSession.weaponSkins.count == 145, "session loads all 145 weapon skin entries")
+            expect(wsSession.weaponSkins.count == 148, "session loads all 148 weapon skin entries")
             let w003 = wsSession.weaponSkins.first { $0.weaponKey == "weapon_003" }
             expect(w003?.unlockedSkins == ["weapon_003_s_1"], "weapon_003 existing skin loaded")
             expect(w003?.level == 1, "weapon_003 existing level preserved")
@@ -496,7 +502,7 @@ struct CoreSelfTest {
             )
             let re2 = try GameSaveEngine.load(archiveData: patch2.data, fileName: patch2.suggestedFileName, weaponSkinsCatalog: cat.weaponSkins)
             let totalUnlocked = re2.weaponSkins.reduce(0) { $0 + $1.unlockedSkins.count }
-            expect(totalUnlocked == 149, "bulk allWeaponSkins unlocks all 149 weapon skins (got \(totalUnlocked))")
+            expect(totalUnlocked == 152, "bulk allWeaponSkins unlocks all 152 weapon skins (got \(totalUnlocked))")
             expect(GameSaveEngine.initialPresets(for: re2).allWeaponSkins == true, "initialPresets detects allWeaponSkins")
         }
 

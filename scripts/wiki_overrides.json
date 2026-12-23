@@ -100,7 +100,8 @@
     "ChillyGo": "File:Pet Chilly Cube.gif",
     "Nian": "File:Pet Lai Cai.gif",
     "CatMecha": "File:Pet Mecha Chilly.gif",
-    "EscapeMonkey": "File:Pet Mad Monki.gif"
+    "EscapeMonkey": "File:Pet Mad Monki.gif",
+    "MuscleReindeer": "File:Pet Beefy Reindeer.gif"
   },
   "items": {
     "material_wood": "File:Timber Icon.png",
@@ -457,6 +458,7 @@
     "骑士之拳": "Knight's Fist",
     "火焰机枪": "Flame Blaster",
     "强力分裂者": "Splitter Cannon",
-    "雪狐": "Snow Fox L"
+    "雪狐": "Snow Fox L",
+    "嘴炮": "Verbal Fire"
   }
 }
